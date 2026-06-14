@@ -1,0 +1,2137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduAI Video - Transforme PDFs em Videoaulas Animadas com IA</title>
+    <meta name="description" content="EduAI Video transforma PDFs, apostilas e livros em videoaulas animadas de alta qualidade com IA. Avatares realistas, narração humana e animações profissionais.">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                    },
+                    colors: {
+                        edu: {
+                            50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd',
+                            300: '#7dd3fc', 400: '#38bdf8', 500: '#0ea5e9',
+                            600: '#0284c7', 700: '#0369a1', 800: '#075985',
+                            900: '#0c4a6e', 950: '#082f49'
+                        },
+                        accent: {
+                            purple: '#8b5cf6', pink: '#ec4899',
+                            orange: '#f97316', teal: '#14b8a6', lime: '#84cc16'
+                        }
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'spin-slow': 'spin 20s linear infinite',
+                        'bounce-slow': 'bounce 3s infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .glass { background: rgba(255,255,255,0.03); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.05); }
+        .glass-strong { background: rgba(15,23,42,0.8); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); }
+
+        .gradient-text { background: linear-gradient(135deg, #38bdf8, #8b5cf6, #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .gradient-border { position: relative; background: #0f172a; border-radius: 16px; z-index: 1; }
+        .gradient-border::before { content: ""; position: absolute; inset: -2px; border-radius: 18px; background: linear-gradient(45deg, #38bdf8, #8b5cf6, #ec4899, #f97316); background-size: 400% 400%; animation: gradient-rotate 3s ease infinite; z-index: -1; }
+        @keyframes gradient-rotate { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+        .shimmer { background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent); background-size: 200% 100%; animation: shimmer 2s infinite; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        .typing-cursor::after { content: "|"; animation: blink 1s infinite; color: #38bdf8; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        .wave-bar { animation: wave 1.2s ease-in-out infinite; }
+        @keyframes wave { 0%, 100% { height: 20%; } 50% { height: 100%; } }
+
+        .card-hover { transition: transform 0.3s ease, box-shadow 0.3s ease; }
+        .card-hover:hover { transform: translateY(-8px); box-shadow: 0 20px 40px -15px rgba(0,0,0,0.5); }
+
+        .grid-bg { background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px); background-size: 40px 40px; }
+
+        html { scroll-behavior: smooth; }
+
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #38bdf8; cursor: pointer; }
+
+        .toast-enter { animation: toastSlide 0.3s ease-out; }
+        @keyframes toastSlide { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        .particle { position: absolute; border-radius: 50%; pointer-events: none; }
+
+        .mermaid-container { background: #0f172a; border-radius: 12px; padding: 20px; }
+
+        .avatar-3d { transform-style: preserve-3d; perspective: 1000px; }
+
+        .video-preview { aspect-ratio: 16/9; background: linear-gradient(135deg, #1e293b, #0f172a); border-radius: 12px; position: relative; overflow: hidden; }
+
+        .progress-ring { transform: rotate(-90deg); }
+        .progress-ring-circle { transition: stroke-dashoffset 0.5s ease; }
+
+        .tab-active { border-bottom: 2px solid #38bdf8; color: #38bdf8; }
+
+        .dropdown-menu { transform-origin: top right; transition: transform 0.2s ease, opacity 0.2s ease; }
+        .dropdown-hidden { transform: scale(0.95); opacity: 0; pointer-events: none; }
+        .dropdown-visible { transform: scale(1); opacity: 1; pointer-events: auto; }
+
+        .modal-overlay { transition: opacity 0.3s ease; }
+        .modal-content { transition: transform 0.3s ease, opacity 0.3s ease; }
+        .modal-hidden { opacity: 0; pointer-events: none; }
+        .modal-hidden .modal-content { transform: scale(0.9); opacity: 0; }
+        .modal-visible { opacity: 1; pointer-events: auto; }
+        .modal-visible .modal-content { transform: scale(1); opacity: 1; }
+
+        .drag-active { border-color: #38bdf8 !important; background: rgba(56, 189, 248, 0.1) !important; }
+
+        .step-active { background: #38bdf8; color: #0f172a; }
+        .step-completed { background: #10b981; color: white; }
+        .step-pending { background: #334155; color: #94a3b8; }
+
+        .voice-wave { display: flex; align-items: center; gap: 2px; height: 30px; }
+        .voice-wave span { width: 3px; background: #38bdf8; border-radius: 2px; animation: voiceWave 1s ease-in-out infinite; }
+        .voice-wave span:nth-child(1) { animation-delay: 0s; height: 40%; }
+        .voice-wave span:nth-child(2) { animation-delay: 0.1s; height: 70%; }
+        .voice-wave span:nth-child(3) { animation-delay: 0.2s; height: 100%; }
+        .voice-wave span:nth-child(4) { animation-delay: 0.3s; height: 60%; }
+        .voice-wave span:nth-child(5) { animation-delay: 0.4s; height: 80%; }
+        @keyframes voiceWave { 0%, 100% { transform: scaleY(0.5); } 50% { transform: scaleY(1); } }
+
+        .timeline-dot { width: 12px; height: 12px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 0 4px rgba(56,189,248,0.2); }
+        .timeline-line { width: 2px; background: linear-gradient(to bottom, #38bdf8, #8b5cf6); }
+
+        .formula-box { background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.3); border-radius: 8px; padding: 12px; font-family: 'Courier New', monospace; }
+
+        .highlight-mark { background: linear-gradient(120deg, rgba(56,189,248,0.3) 0%, rgba(56,189,248,0.3) 100%); background-repeat: no-repeat; background-size: 100% 40%; background-position: 0 88%; }
+
+        .scroll-indicator { position: fixed; top: 0; left: 0; height: 3px; background: linear-gradient(90deg, #38bdf8, #8b5cf6, #ec4899); z-index: 9999; transition: width 0.1s ease; }
+
+        .nav-link { position: relative; }
+        .nav-link::after { content: ""; position: absolute; bottom: -4px; left: 0; width: 0; height: 2px; background: #38bdf8; transition: width 0.3s ease; }
+        .nav-link:hover::after { width: 100%; }
+
+        .feature-icon { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(56,189,248,0.2), rgba(139,92,246,0.2)); border: 1px solid rgba(56,189,248,0.2); }
+
+        .pricing-card { position: relative; overflow: hidden; }
+        .pricing-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, #38bdf8, transparent); }
+        .pricing-popular { border: 1px solid #38bdf8; box-shadow: 0 0 30px rgba(56,189,248,0.2); }
+        .pricing-popular::after { content: "MAIS POPULAR"; position: absolute; top: 12px; right: -30px; background: #38bdf8; color: #0f172a; padding: 4px 40px; font-size: 10px; font-weight: 700; transform: rotate(45deg); }
+
+        .testimonial-card { background: linear-gradient(135deg, rgba(30,41,59,0.8), rgba(15,23,42,0.8)); border: 1px solid rgba(255,255,255,0.05); }
+
+        .stats-counter { font-variant-numeric: tabular-nums; }
+
+        .blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.3; pointer-events: none; }
+
+        .comparison-row:nth-child(even) { background: rgba(255,255,255,0.02); }
+
+        .integration-logo { filter: grayscale(100%) brightness(1.5); transition: filter 0.3s ease; }
+        .integration-logo:hover { filter: grayscale(0%) brightness(1); }
+
+        .demo-video-container { position: relative; border-radius: 16px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
+        .demo-video-container::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(15,23,42,0.8), transparent 50%); z-index: 1; pointer-events: none; }
+
+        .chapter-marker { position: absolute; bottom: 0; height: 4px; background: #38bdf8; cursor: pointer; transition: height 0.2s ease; }
+        .chapter-marker:hover { height: 8px; }
+
+        .speed-btn { transition: all 0.2s ease; }
+        .speed-btn.active { background: #38bdf8; color: #0f172a; }
+
+        .quality-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+        .quality-hd { background: rgba(16,185,129,0.2); color: #10b981; }
+        .quality-4k { background: rgba(139,92,246,0.2); color: #8b5cf6; }
+
+        .export-format { transition: all 0.2s ease; cursor: pointer; }
+        .export-format:hover { background: rgba(56,189,248,0.1); border-color: rgba(56,189,248,0.3); }
+        .export-format.selected { background: rgba(56,189,248,0.2); border-color: #38bdf8; }
+
+        .avatar-option { transition: all 0.2s ease; cursor: pointer; border: 2px solid transparent; }
+        .avatar-option:hover { border-color: rgba(56,189,248,0.5); }
+        .avatar-option.selected { border-color: #38bdf8; background: rgba(56,189,248,0.1); }
+
+        .voice-option { transition: all 0.2s ease; cursor: pointer; }
+        .voice-option:hover { background: rgba(56,189,248,0.05); }
+        .voice-option.selected { background: rgba(56,189,248,0.1); border-left: 3px solid #38bdf8; }
+
+        .level-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
+        .level-badge:hover { transform: scale(1.05); }
+        .level-badge.selected { box-shadow: 0 0 0 2px #38bdf8; }
+
+        .mindmap-node { transition: all 0.3s ease; cursor: pointer; }
+        .mindmap-node:hover { transform: scale(1.1); filter: brightness(1.2); }
+
+        .flashcard { perspective: 1000px; }
+        .flashcard-inner { transition: transform 0.6s; transform-style: preserve-3d; }
+        .flashcard.flipped .flashcard-inner { transform: rotateY(180deg); }
+        .flashcard-front, .flashcard-back { backface-visibility: hidden; }
+        .flashcard-back { transform: rotateY(180deg); }
+
+        .quiz-option { transition: all 0.2s ease; cursor: pointer; }
+        .quiz-option:hover { background: rgba(56,189,248,0.1); }
+        .quiz-option.correct { background: rgba(16,185,129,0.2); border-color: #10b981; }
+        .quiz-option.wrong { background: rgba(239,68,68,0.2); border-color: #ef4444; }
+
+        .editor-timeline { height: 60px; background: #1e293b; border-radius: 8px; position: relative; overflow: hidden; }
+        .editor-timeline-track { position: absolute; height: 100%; background: rgba(56,189,248,0.3); border-radius: 4px; }
+        .editor-timeline-cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: #38bdf8; z-index: 10; }
+
+        .scene-thumbnail { aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; position: relative; cursor: pointer; transition: all 0.2s ease; }
+        .scene-thumbnail:hover { transform: scale(1.05); }
+        .scene-thumbnail.active { ring: 2px solid #38bdf8; }
+
+        .podcast-avatar { width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #8b5cf6); display: flex; align-items: center; justify-content: center; font-weight: 700; color: white; }
+
+        .chat-bubble { position: relative; padding: 12px 16px; border-radius: 16px; max-width: 80%; }
+        .chat-bubble-left { background: #1e293b; border-bottom-left-radius: 4px; }
+        .chat-bubble-right { background: linear-gradient(135deg, #38bdf8, #0284c7); color: white; border-bottom-right-radius: 4px; margin-left: auto; }
+
+        .live-indicator { display: inline-flex; align-items: center; gap: 6px; }
+        .live-indicator::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; animation: pulse 2s infinite; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-white font-sans antialiased overflow-x-hidden">
+    <!-- Scroll Progress -->
+    <div class="scroll-indicator" id="scrollProgress"></div>
+
+    <!-- Background Effects -->
+    <div class="fixed inset-0 pointer-events-none z-0">
+        <div class="blob w-96 h-96 bg-edu-500 top-0 left-1/4"></div>
+        <div class="blob w-80 h-80 bg-accent-purple top-1/3 right-1/4"></div>
+        <div class="blob w-72 h-72 bg-accent-pink bottom-1/4 left-1/3"></div>
+        <div class="blob w-64 h-64 bg-accent-teal top-2/3 right-1/3"></div>
+    </div>
+
+    <!-- Grid Background -->
+    <div class="fixed inset-0 grid-bg pointer-events-none z-0 opacity-50"></div>
+
+    <!-- Particles Canvas -->
+    <canvas id="particlesCanvas" class="fixed inset-0 pointer-events-none z-0"></canvas>
+
+    <!-- Navigation -->
+    <nav id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 lg:h-20">
+                <!-- Logo -->
+                <a href="#" class="flex items-center gap-3 group">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-edu-400 to-accent-purple flex items-center justify-center transform group-hover:scale-110 transition-transform">
+                        <i data-lucide="graduation-cap" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <span class="font-display font-bold text-xl tracking-tight">
+                        EduAI <span class="gradient-text">Video</span>
+                    </span>
+                </a>
+
+                <!-- Desktop Menu -->
+                <div class="hidden lg:flex items-center gap-8">
+                    <a href="#features" class="nav-link text-sm font-medium text-slate-300 hover:text-white transition-colors">Funcionalidades</a>
+                    <a href="#how-it-works" class="nav-link text-sm font-medium text-slate-300 hover:text-white transition-colors">Como Funciona</a>
+                    <a href="#demo" class="nav-link text-sm font-medium text-slate-300 hover:text-white transition-colors">Demonstração</a>
+                    <a href="#pricing" class="nav-link text-sm font-medium text-slate-300 hover:text-white transition-colors">Preços</a>
+                    <a href="#integrations" class="nav-link text-sm font-medium text-slate-300 hover:text-white transition-colors">Integrações</a>
+                </div>
+
+                <!-- CTA Buttons -->
+                <div class="hidden lg:flex items-center gap-4">
+                    <button onclick="openModal('loginModal')" class="text-sm font-medium text-slate-300 hover:text-white transition-colors">Entrar</button>
+                    <button onclick="openModal('uploadModal')" class="px-5 py-2.5 bg-gradient-to-r from-edu-500 to-edu-600 hover:from-edu-400 hover:to-edu-500 text-white text-sm font-semibold rounded-xl transition-all hover:shadow-lg hover:shadow-edu-500/25 flex items-center gap-2">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        Criar Videoaula
+                    </button>
+                </div>
+
+                <!-- Mobile Menu Button -->
+                <button id="mobileMenuBtn" class="lg:hidden p-2 text-slate-300 hover:text-white">
+                    <i data-lucide="menu" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile Menu -->
+        <div id="mobileMenu" class="lg:hidden hidden glass-strong border-t border-white/5">
+            <div class="px-4 py-4 space-y-3">
+                <a href="#features" class="block py-2 text-sm font-medium text-slate-300 hover:text-white">Funcionalidades</a>
+                <a href="#how-it-works" class="block py-2 text-sm font-medium text-slate-300 hover:text-white">Como Funciona</a>
+                <a href="#demo" class="block py-2 text-sm font-medium text-slate-300 hover:text-white">Demonstração</a>
+                <a href="#pricing" class="block py-2 text-sm font-medium text-slate-300 hover:text-white">Preços</a>
+                <button onclick="openModal('uploadModal')" class="w-full mt-3 px-5 py-2.5 bg-gradient-to-r from-edu-500 to-edu-600 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    Criar Videoaula
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="relative min-h-screen flex items-center justify-center pt-20 overflow-hidden">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
+                <!-- Left Content -->
+                <div class="text-center lg:text-left">
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-edu-500/10 border border-edu-500/20 text-edu-400 text-xs font-semibold mb-6">
+                        <span class="live-indicator text-xs"></span>
+                        <span>Powered by GPT-5.5, Gemini 2.5 Pro & Claude Opus</span>
+                    </div>
+
+                    <h1 class="font-display font-bold text-4xl sm:text-5xl lg:text-6xl xl:text-7xl leading-tight mb-6">
+                        Transforme <span class="gradient-text">PDFs</span> em<br>
+                        <span class="typing-cursor" id="heroTyping">Videoaulas Animadas</span>
+                    </h1>
+
+                    <p class="text-lg sm:text-xl text-slate-400 mb-8 max-w-xl mx-auto lg:mx-0 leading-relaxed">
+                        A IA mais avançada do mundo converte apostilas, livros, slides e artigos científicos em videoaulas profissionais com avatares realistas, narração humana e animações cinematográficas.
+                    </p>
+
+                    <div class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start mb-10">
+                        <button onclick="openModal('uploadModal')" class="group px-8 py-4 bg-gradient-to-r from-edu-500 to-accent-purple hover:from-edu-400 hover:to-accent-purple/80 text-white font-semibold rounded-2xl transition-all hover:shadow-2xl hover:shadow-edu-500/25 flex items-center justify-center gap-3 text-lg">
+                            <i data-lucide="sparkles" class="w-5 h-5 group-hover:rotate-12 transition-transform"></i>
+                            Criar Minha Videoaula
+                        </button>
+                        <button onclick="scrollToSection('demo')" class="px-8 py-4 glass text-white font-semibold rounded-2xl hover:bg-white/5 transition-all flex items-center justify-center gap-3 text-lg border border-white/10">
+                            <i data-lucide="play-circle" class="w-5 h-5"></i>
+                            Ver Demonstração
+                        </button>
+                    </div>
+
+                    <!-- Stats -->
+                    <div class="flex flex-wrap justify-center lg:justify-start gap-8">
+                        <div class="text-center">
+                            <div class="text-2xl sm:text-3xl font-bold gradient-text stats-counter" data-target="50000">0</div>
+                            <div class="text-xs text-slate-500 mt-1">Videoaulas Criadas</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-2xl sm:text-3xl font-bold gradient-text stats-counter" data-target="98">0</div>
+                            <div class="text-xs text-slate-500 mt-1">% Satisfação</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-2xl sm:text-3xl font-bold gradient-text stats-counter" data-target="12">0</div>
+                            <div class="text-xs text-slate-500 mt-1">Idiomas Suportados</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-2xl sm:text-3xl font-bold gradient-text stats-counter" data-target="3">0</div>
+                            <div class="text-xs text-slate-500 mt-1">Minutos Médios</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Content - Interactive Demo -->
+                <div class="relative">
+                    <div class="gradient-border p-1">
+                        <div class="bg-slate-900 rounded-2xl p-6 relative overflow-hidden">
+                            <!-- Video Preview -->
+                            <div class="video-preview mb-4 relative group cursor-pointer" onclick="playDemoVideo()">
+                                <div class="absolute inset-0 flex items-center justify-center z-10">
+                                    <div class="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <i data-lucide="play" class="w-8 h-8 text-white fill-white"></i>
+                                    </div>
+                                </div>
+                                <div class="absolute bottom-4 left-4 right-4 z-10">
+                                    <div class="flex items-center gap-2 mb-2">
+                                        <span class="quality-badge quality-4k"><i data-lucide="monitor" class="w-3 h-3"></i> 4K</span>
+                                        <span class="text-xs text-white/70">12:45</span>
+                                    </div>
+                                    <div class="text-sm font-semibold text-white">Introdução à Física Quântica</div>
+                                    <div class="text-xs text-white/60">Nível: Graduação • Prof. AI Avatar</div>
+                                </div>
+                                <!-- Animated Background -->
+                                <div class="absolute inset-0 bg-gradient-to-br from-edu-900/50 via-accent-purple/30 to-accent-pink/20"></div>
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <div class="w-32 h-32 rounded-full border-2 border-edu-400/30 animate-pulse-slow"></div>
+                                    <div class="absolute w-24 h-24 rounded-full border border-accent-purple/40 animate-spin-slow"></div>
+                                    <div class="absolute text-6xl">⚛️</div>
+                                </div>
+                            </div>
+
+                            <!-- Controls -->
+                            <div class="space-y-3">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-edu-400 to-accent-purple flex items-center justify-center text-xs font-bold">AI</div>
+                                    <div class="flex-1">
+                                        <div class="text-sm font-medium">Prof. Virtual - Dra. Ana Silva</div>
+                                        <div class="flex items-center gap-2 mt-1">
+                                            <div class="voice-wave">
+                                                <span></span><span></span><span></span><span></span><span></span>
+                                            </div>
+                                            <span class="text-xs text-slate-500">Falando: "A mecânica quântica revolucionou..."</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button class="p-2 rounded-lg glass hover:bg-white/10 transition-colors" title="Velocidade">
+                                            <i data-lucide="gauge" class="w-4 h-4 text-slate-400"></i>
+                                        </button>
+                                        <button class="p-2 rounded-lg glass hover:bg-white/10 transition-colors" title="Legendas">
+                                            <i data-lucide="subtitles" class="w-4 h-4 text-slate-400"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Progress Bar -->
+                                <div class="relative h-1.5 bg-slate-700 rounded-full overflow-hidden cursor-pointer">
+                                    <div class="absolute left-0 top-0 bottom-0 w-1/3 bg-gradient-to-r from-edu-400 to-accent-purple rounded-full"></div>
+                                    <div class="chapter-marker" style="left: 15%; width: 8%;"></div>
+                                    <div class="chapter-marker" style="left: 35%; width: 12%;"></div>
+                                    <div class="chapter-marker" style="left: 60%; width: 10%;"></div>
+                                </div>
+
+                                <!-- Timeline Info -->
+                                <div class="flex justify-between text-xs text-slate-500">
+                                    <span>04:15</span>
+                                    <span>Capítulos: 5</span>
+                                    <span>12:45</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Floating Elements -->
+                    <div class="absolute -top-6 -right-6 w-20 h-20 rounded-2xl bg-gradient-to-br from-accent-orange to-accent-pink flex items-center justify-center animate-float shadow-xl">
+                        <i data-lucide="file-text" class="w-10 h-10 text-white"></i>
+                    </div>
+                    <div class="absolute -bottom-4 -left-4 px-4 py-2 rounded-xl glass-strong flex items-center gap-2 animate-bounce-slow">
+                        <i data-lucide="zap" class="w-4 h-4 text-accent-lime"></i>
+                        <span class="text-xs font-semibold">Gerado em 2m 34s</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scroll Indicator -->
+        <div class="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-slate-500 animate-bounce">
+            <span class="text-xs">Role para explorar</span>
+            <i data-lucide="chevron-down" class="w-5 h-5"></i>
+        </div>
+    </section>
+
+    <!-- Upload Section -->
+    <section id="upload" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-edu-500/10 border border-edu-500/20 text-edu-400 text-xs font-semibold mb-4">UPLOAD INTELIGENTE</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Qualquer Material,<br><span class="gradient-text">Uma Videoaula</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Suportamos todos os formatos acadêmicos. Nossa IA analisa, compreende e transforma seu conteúdo em uma experiência visual envolvente.</p>
+            </div>
+
+            <!-- Upload Area -->
+            <div class="max-w-4xl mx-auto">
+                <div id="uploadZone" class="gradient-border p-1 mb-8">
+                    <div class="bg-slate-900 rounded-2xl p-8 sm:p-12 text-center relative overflow-hidden">
+                        <div class="shimmer absolute inset-0 pointer-events-none"></div>
+
+                        <div class="relative z-10">
+                            <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-edu-500/20 to-accent-purple/20 border border-edu-500/20 flex items-center justify-center">
+                                <i data-lucide="cloud-upload" class="w-10 h-10 text-edu-400"></i>
+                            </div>
+
+                            <h3 class="text-2xl font-bold mb-3">Arraste seus arquivos aqui</h3>
+                            <p class="text-slate-400 mb-6">ou clique para selecionar do seu computador</p>
+
+                            <input type="file" id="fileInput" class="hidden" multiple accept=".pdf,.pptx,.docx,.txt,.epub,.md">
+                            <button onclick="document.getElementById('fileInput').click()" class="px-6 py-3 bg-edu-600 hover:bg-edu-500 text-white font-semibold rounded-xl transition-all hover:shadow-lg hover:shadow-edu-500/25">
+                                Selecionar Arquivos
+                            </button>
+
+                            <!-- URL Input -->
+                            <div class="mt-6 flex max-w-md mx-auto">
+                                <input type="url" id="urlInput" placeholder="Cole um link da internet..." class="flex-1 px-4 py-3 bg-slate-800 border border-slate-700 rounded-l-xl text-sm focus:outline-none focus:border-edu-500 transition-colors">
+                                <button onclick="processURL()" class="px-4 py-3 bg-slate-700 hover:bg-slate-600 border border-l-0 border-slate-700 rounded-r-xl transition-colors">
+                                    <i data-lucide="link" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+
+                            <!-- Supported Formats -->
+                            <div class="mt-8 flex flex-wrap justify-center gap-3">
+                                <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg glass text-xs">
+                                    <i data-lucide="file-text" class="w-4 h-4 text-accent-orange"></i>
+                                    <span>PDF</span>
+                                </div>
+                                <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg glass text-xs">
+                                    <i data-lucide="presentation" class="w-4 h-4 text-accent-pink"></i>
+                                    <span>PPTX</span>
+                                </div>
+                                <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg glass text-xs">
+                                    <i data-lucide="file-type" class="w-4 h-4 text-edu-400"></i>
+                                    <span>DOCX</span>
+                                </div>
+                                <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg glass text-xs">
+                                    <i data-lucide="image" class="w-4 h-4 text-accent-teal"></i>
+                                    <span>Imagens</span>
+                                </div>
+                                <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg glass text-xs">
+                                    <i data-lucide="globe" class="w-4 h-4 text-accent-lime"></i>
+                                    <span>Links</span>
+                                </div>
+                                <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg glass text-xs">
+                                    <i data-lucide="book-open" class="w-4 h-4 text-accent-purple"></i>
+                                    <span>Artigos</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- File List -->
+                <div id="fileList" class="hidden space-y-3 mb-8">
+                    <h4 class="text-sm font-semibold text-slate-400 mb-3">Arquivos Selecionados</h4>
+                    <!-- Dynamic file items will be inserted here -->
+                </div>
+
+                <!-- Analysis Progress -->
+                <div id="analysisProgress" class="hidden max-w-2xl mx-auto">
+                    <div class="glass rounded-2xl p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-edu-500/20 flex items-center justify-center animate-pulse">
+                                    <i data-lucide="brain" class="w-5 h-5 text-edu-400"></i>
+                                </div>
+                                <div>
+                                    <div class="font-semibold">Analisando conteúdo com IA...</div>
+                                    <div class="text-sm text-slate-400" id="analysisStep">Identificando estrutura do documento</div>
+                                </div>
+                            </div>
+                            <div class="text-2xl font-bold gradient-text" id="analysisPercent">0%</div>
+                        </div>
+                        <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                            <div id="analysisBar" class="h-full bg-gradient-to-r from-edu-400 to-accent-purple rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                        <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div class="text-center p-3 rounded-xl bg-slate-800/50">
+                                <div class="text-lg font-bold text-edu-400" id="statPages">0</div>
+                                <div class="text-xs text-slate-500">Páginas</div>
+                            </div>
+                            <div class="text-center p-3 rounded-xl bg-slate-800/50">
+                                <div class="text-lg font-bold text-accent-purple" id="statChapters">0</div>
+                                <div class="text-xs text-slate-500">Capítulos</div>
+                            </div>
+                            <div class="text-center p-3 rounded-xl bg-slate-800/50">
+                                <div class="text-lg font-bold text-accent-pink" id="statImages">0</div>
+                                <div class="text-xs text-slate-500">Imagens</div>
+                            </div>
+                            <div class="text-center p-3 rounded-xl bg-slate-800/50">
+                                <div class="text-lg font-bold text-accent-teal" id="statFormulas">0</div>
+                                <div class="text-xs text-slate-500">Fórmulas</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- AI Analysis Section -->
+    <section id="analysis" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-purple/10 border border-accent-purple/20 text-accent-purple text-xs font-semibold mb-4">ANÁLISE POR IA</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Inteligência que<br><span class="gradient-text">Compreende</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Nossa IA de última geração não apenas lê — ela compreende contexto, identifica padrões e cria roteiros pedagógicos otimizados.</p>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-8 mb-16">
+                <!-- Analysis Features -->
+                <div class="space-y-4">
+                    <div class="glass rounded-2xl p-6 card-hover group cursor-pointer" onclick="toggleDetail(this)">
+                        <div class="flex items-start gap-4">
+                            <div class="feature-icon shrink-0 group-hover:scale-110 transition-transform">
+                                <i data-lucide="book-open" class="w-6 h-6 text-edu-400"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="font-semibold text-lg mb-2">Leitura Completa</h3>
+                                <p class="text-sm text-slate-400">A IA processa todo o conteúdo do documento, identificando tópicos, subtópicos e hierarquia de informações.</p>
+                                <div class="detail-content hidden mt-4 p-4 rounded-xl bg-slate-800/50">
+                                    <div class="flex items-center gap-2 text-xs text-slate-500 mb-2">
+                                        <i data-lucide="check-circle" class="w-3 h-3 text-green-400"></i>
+                                        <span>Reconhecimento OCR avançado</span>
+                                    </div>
+                                    <div class="flex items-center gap-2 text-xs text-slate-500 mb-2">
+                                        <i data-lucide="check-circle" class="w-3 h-3 text-green-400"></i>
+                                        <span>Extração de texto em múltiplas colunas</span>
+                                    </div>
+                                    <div class="flex items-center gap-2 text-xs text-slate-500">
+                                        <i data-lucide="check-circle" class="w-3 h-3 text-green-400"></i>
+                                        <span>Preservação de formatação original</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-5 h-5 text-slate-500 transition-transform group-hover:translate-y-1"></i>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 card-hover group cursor-pointer" onclick="toggleDetail(this)">
+                        <div class="flex items-start gap-4">
+                            <div class="feature-icon shrink-0 group-hover:scale-110 transition-transform">
+                                <i data-lucide="git-branch" class="w-6 h-6 text-accent-purple"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="font-semibold text-lg mb-2">Identificação de Estrutura</h3>
+                                <p class="text-sm text-slate-400">Detecta automaticamente capítulos, seções, tópicos principais e subtópicos para criar uma estrutura lógica.</p>
+                                <div class="detail-content hidden mt-4 p-4 rounded-xl bg-slate-800/50">
+                                    <div class="text-xs text-slate-500">Exemplo de estrutura detectada:</div>
+                                    <div class="mt-2 space-y-1 text-xs">
+                                        <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-edu-400"></span>Cap 1: Introdução (3 páginas)</div>
+                                        <div class="flex items-center gap-2 pl-4"><span class="w-1.5 h-1.5 rounded-full bg-accent-purple"></span>1.1 Contexto Histórico</div>
+                                        <div class="flex items-center gap-2 pl-4"><span class="w-1.5 h-1.5 rounded-full bg-accent-purple"></span>1.2 Objetivos do Estudo</div>
+                                        <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-edu-400"></span>Cap 2: Fundamentos (8 páginas)</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-5 h-5 text-slate-500 transition-transform group-hover:translate-y-1"></i>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 card-hover group cursor-pointer" onclick="toggleDetail(this)">
+                        <div class="flex items-start gap-4">
+                            <div class="feature-icon shrink-0 group-hover:scale-110 transition-transform">
+                                <i data-lucide="flask-conical" class="w-6 h-6 text-accent-pink"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="font-semibold text-lg mb-2">Detecção de Elementos Especiais</h3>
+                                <p class="text-sm text-slate-400">Reconhece fórmulas matemáticas, gráficos, tabelas, diagramas e imagens para tratamento especial na videoaula.</p>
+                                <div class="detail-content hidden mt-4 p-4 rounded-xl bg-slate-800/50">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div class="formula-box text-xs">E = mc²</div>
+                                        <div class="formula-box text-xs">∫ f(x) dx</div>
+                                        <div class="formula-box text-xs">∇ × B = μ₀J</div>
+                                        <div class="formula-box text-xs">F = ma</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-5 h-5 text-slate-500 transition-transform group-hover:translate-y-1"></i>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 card-hover group cursor-pointer" onclick="toggleDetail(this)">
+                        <div class="flex items-start gap-4">
+                            <div class="feature-icon shrink-0 group-hover:scale-110 transition-transform">
+                                <i data-lucide="pen-tool" class="w-6 h-6 text-accent-teal"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="font-semibold text-lg mb-2">Roteiro Pedagógico</h3>
+                                <p class="text-sm text-slate-400">Cria automaticamente um roteiro didático com introdução, desenvolvimento, exemplos e conclusão.</p>
+                                <div class="detail-content hidden mt-4 p-4 rounded-xl bg-slate-800/50">
+                                    <div class="space-y-2 text-xs">
+                                        <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-700/50">
+                                            <span class="w-6 h-6 rounded-full bg-edu-500/20 flex items-center justify-center text-edu-400 font-bold">1</span>
+                                            <span>Gancho inicial com pergunta provocativa</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-700/50">
+                                            <span class="w-6 h-6 rounded-full bg-edu-500/20 flex items-center justify-center text-edu-400 font-bold">2</span>
+                                            <span>Contextualização do tema</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-700/50">
+                                            <span class="w-6 h-6 rounded-full bg-edu-500/20 flex items-center justify-center text-edu-400 font-bold">3</span>
+                                            <span>Explicação dos conceitos principais</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-700/50">
+                                            <span class="w-6 h-6 rounded-full bg-edu-500/20 flex items-center justify-center text-edu-400 font-bold">4</span>
+                                            <span>Exemplos práticos e aplicações</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-700/50">
+                                            <span class="w-6 h-6 rounded-full bg-edu-500/20 flex items-center justify-center text-edu-400 font-bold">5</span>
+                                            <span>Síntese e questões de revisão</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-5 h-5 text-slate-500 transition-transform group-hover:translate-y-1"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Language Level Selector -->
+                <div class="glass rounded-2xl p-6 lg:p-8">
+                    <h3 class="font-display font-bold text-xl mb-6">Nível de Linguagem</h3>
+                    <p class="text-sm text-slate-400 mb-6">Selecione o nível educacional para adaptar a linguagem da videoaula:</p>
+
+                    <div class="space-y-3" id="levelSelector">
+                        <div class="level-badge selected w-full justify-start p-4 bg-slate-800/50 border border-slate-700" data-level="highschool" onclick="selectLevel(this)">
+                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-lime/20 to-accent-teal/20 flex items-center justify-center shrink-0">
+                                <i data-lucide="school" class="w-5 h-5 text-accent-lime"></i>
+                            </div>
+                            <div class="text-left">
+                                <div class="font-semibold">Ensino Médio</div>
+                                <div class="text-xs text-slate-500">Linguagem simples, exemplos do cotidiano, analogias visuais</div>
+                            </div>
+                            <i data-lucide="check" class="w-5 h-5 text-edu-400 ml-auto check-icon"></i>
+                        </div>
+
+                        <div class="level-badge w-full justify-start p-4 bg-slate-800/50 border border-slate-700" data-level="undergrad" onclick="selectLevel(this)">
+                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-edu-500/20 to-accent-purple/20 flex items-center justify-center shrink-0">
+                                <i data-lucide="graduation-cap" class="w-5 h-5 text-edu-400"></i>
+                            </div>
+                            <div class="text-left">
+                                <div class="font-semibold">Graduação</div>
+                                <div class="text-xs text-slate-500">Terminologia técnica, referências acadêmicas, análise crítica</div>
+                            </div>
+                            <i data-lucide="check" class="w-5 h-5 text-edu-400 ml-auto check-icon hidden"></i>
+                        </div>
+
+                        <div class="level-badge w-full justify-start p-4 bg-slate-800/50 border border-slate-700" data-level="postgrad" onclick="selectLevel(this)">
+                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-purple/20 to-accent-pink/20 flex items-center justify-center shrink-0">
+                                <i data-lucide="microscope" class="w-5 h-5 text-accent-purple"></i>
+                            </div>
+                            <div class="text-left">
+                                <div class="font-semibold">Pós-graduação</div>
+                                <div class="text-xs text-slate-500">Discurso acadêmico avançado, metodologia, revisão de literatura</div>
+                            </div>
+                            <i data-lucide="check" class="w-5 h-5 text-edu-400 ml-auto check-icon hidden"></i>
+                        </div>
+
+                        <div class="level-badge w-full justify-start p-4 bg-slate-800/50 border border-slate-700" data-level="exam" onclick="selectLevel(this)">
+                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-orange/20 to-accent-pink/20 flex items-center justify-center shrink-0">
+                                <i data-lucide="trophy" class="w-5 h-5 text-accent-orange"></i>
+                            </div>
+                            <div class="text-left">
+                                <div class="font-semibold">Concursos</div>
+                                <div class="text-xs text-slate-500">Foco em edital, técnicas de memorização, questões comentadas</div>
+                            </div>
+                            <i data-lucide="check" class="w-5 h-5 text-edu-400 ml-auto check-icon hidden"></i>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 p-4 rounded-xl bg-edu-500/5 border border-edu-500/10">
+                        <div class="flex items-center gap-2 text-sm text-edu-400 mb-2">
+                            <i data-lucide="info" class="w-4 h-4"></i>
+                            <span class="font-semibold">Pré-visualização do Nível</span>
+                        </div>
+                        <p class="text-xs text-slate-400" id="levelPreview">"Imagine que a energia é como uma moeda que você pode trocar por trabalho. Quanto mais energia você tem, mais trabalho pode realizar!"</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Video Generation Section -->
+    <section id="generation" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-pink/10 border border-accent-pink/20 text-accent-pink text-xs font-semibold mb-4">GERAÇÃO AUTOMÁTICA</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Videoaulas<br><span class="gradient-text">Cinematográficas</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Cada elemento é cuidadosamente projetado para maximizar o engajamento e a compreensão do estudante.</p>
+            </div>
+
+            <!-- Generation Pipeline -->
+            <div class="grid lg:grid-cols-3 gap-6 mb-16">
+                <!-- Step 1: Script -->
+                <div class="glass rounded-2xl p-6 relative overflow-hidden group">
+                    <div class="absolute top-4 right-4 w-8 h-8 rounded-full bg-edu-500/20 flex items-center justify-center text-edu-400 font-bold text-sm">1</div>
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="file-text" class="w-6 h-6 text-edu-400"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Roteiro Inteligente</h3>
+                    <p class="text-sm text-slate-400 mb-4">A IA cria um roteiro didático completo com introdução, desenvolvimento e conclusão.</p>
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="check" class="w-3 h-3 text-green-400"></i>
+                            <span>Gancho inicial cativante</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="check" class="w-3 h-3 text-green-400"></i>
+                            <span>Transições naturais</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="check" class="w-3 h-3 text-green-400"></i>
+                            <span>Resumo no final</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Visuals -->
+                <div class="glass rounded-2xl p-6 relative overflow-hidden group">
+                    <div class="absolute top-4 right-4 w-8 h-8 rounded-full bg-accent-purple/20 flex items-center justify-center text-accent-purple font-bold text-sm">2</div>
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="palette" class="w-6 h-6 text-accent-purple"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Elementos Visuais</h3>
+                    <p class="text-sm text-slate-400 mb-4">Slides animados, infográficos dinâmicos e destaque automático de conceitos.</p>
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="check" class="w-3 h-3 text-green-400"></i>
+                            <span>Slides com transições suaves</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="check" class="w-3 h-3 text-green-400"></i>
+                            <span>Infográficos animados</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="check" class="w-3 h-3 text-green-400"></i>
+                            <span>Zoom inteligente em imagens</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Audio -->
+                <div class="glass rounded-2xl p-6 relative overflow-hidden group">
+                    <div class="absolute top-4 right-4 w-8 h-8 rounded-full bg-accent-pink/20 flex items-center justify-center text-accent-pink font-bold text-sm">3</div>
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="volume-2" class="w-6 h-6 text-accent-pink"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Narração Premium</h3>
+                    <p class="text-sm text-slate-400 mb-4">Vozes ultra-realistas com emoção, pausas inteligentes e entonação de professor.</p>
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="check" class="w-3 h-3 text-green-400"></i>
+                            <span>Voz masculina/feminina</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="check" class="w-3 h-3 text-green-400"></i>
+                            <span>PT-BR natural</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="check" class="w-3 h-3 text-green-400"></i>
+                            <span>Emoção e entonação</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Voice & Avatar Configuration -->
+            <div class="grid lg:grid-cols-2 gap-8">
+                <!-- Voice Selection -->
+                <div class="glass rounded-2xl p-6 lg:p-8">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="font-display font-bold text-xl">Vozes Premium</h3>
+                        <div class="flex gap-2">
+                            <span class="px-2 py-1 rounded-lg bg-edu-500/10 text-edu-400 text-xs font-semibold">OpenAI TTS</span>
+                            <span class="px-2 py-1 rounded-lg bg-accent-purple/10 text-accent-purple text-xs font-semibold">ElevenLabs</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3" id="voiceList">
+                        <div class="voice-option selected p-4 rounded-xl border border-slate-700 bg-slate-800/30 flex items-center gap-4" onclick="selectVoice(this)">
+                            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-edu-400 to-edu-600 flex items-center justify-center text-white font-bold">F1</div>
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold">Dra. Carolina</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-edu-500/10 text-edu-400 text-xs">Feminina</span>
+                                </div>
+                                <div class="text-xs text-slate-500 mt-1">Voz clara e didática, ideal para ciências</div>
+                            </div>
+                            <button class="p-2 rounded-lg hover:bg-white/10 transition-colors" onclick="event.stopPropagation(); playVoiceSample('carolina')">
+                                <i data-lucide="play" class="w-4 h-4 text-edu-400"></i>
+                            </button>
+                        </div>
+
+                        <div class="voice-option p-4 rounded-xl border border-slate-700 bg-slate-800/30 flex items-center gap-4" onclick="selectVoice(this)">
+                            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-accent-purple to-accent-pink flex items-center justify-center text-white font-bold">F2</div>
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold">Prof. Marina</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-purple/10 text-accent-purple text-xs">Feminina</span>
+                                </div>
+                                <div class="text-xs text-slate-500 mt-1">Tom acolhedor e motivacional</div>
+                            </div>
+                            <button class="p-2 rounded-lg hover:bg-white/10 transition-colors" onclick="event.stopPropagation(); playVoiceSample('marina')">
+                                <i data-lucide="play" class="w-4 h-4 text-slate-400"></i>
+                            </button>
+                        </div>
+
+                        <div class="voice-option p-4 rounded-xl border border-slate-700 bg-slate-800/30 flex items-center gap-4" onclick="selectVoice(this)">
+                            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-accent-teal to-accent-lime flex items-center justify-center text-white font-bold">M1</div>
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold">Prof. Ricardo</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-teal/10 text-accent-teal text-xs">Masculina</span>
+                                </div>
+                                <div class="text-xs text-slate-500 mt-1">Voz autoritária e técnica</div>
+                            </div>
+                            <button class="p-2 rounded-lg hover:bg-white/10 transition-colors" onclick="event.stopPropagation(); playVoiceSample('ricardo')">
+                                <i data-lucide="play" class="w-4 h-4 text-slate-400"></i>
+                            </button>
+                        </div>
+
+                        <div class="voice-option p-4 rounded-xl border border-slate-700 bg-slate-800/30 flex items-center gap-4" onclick="selectVoice(this)">
+                            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-accent-orange to-edu-500 flex items-center justify-center text-white font-bold">M2</div>
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold">Dr. Fernando</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-orange/10 text-accent-orange text-xs">Masculina</span>
+                                </div>
+                                <div class="text-xs text-slate-500 mt-1">Tom conversacional e amigável</div>
+                            </div>
+                            <button class="p-2 rounded-lg hover:bg-white/10 transition-colors" onclick="event.stopPropagation(); playVoiceSample('fernando')">
+                                <i data-lucide="play" class="w-4 h-4 text-slate-400"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Voice Controls -->
+                    <div class="mt-6 pt-6 border-t border-slate-700">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-xs text-slate-500 mb-2 block">Velocidade</label>
+                                <div class="flex items-center gap-2">
+                                    <button class="speed-btn px-3 py-1.5 rounded-lg glass text-xs" data-speed="0.75">0.75x</button>
+                                    <button class="speed-btn active px-3 py-1.5 rounded-lg glass text-xs" data-speed="1">1x</button>
+                                    <button class="speed-btn px-3 py-1.5 rounded-lg glass text-xs" data-speed="1.25">1.25x</button>
+                                    <button class="speed-btn px-3 py-1.5 rounded-lg glass text-xs" data-speed="1.5">1.5x</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-xs text-slate-500 mb-2 block">Emoção</label>
+                                <input type="range" min="0" max="100" value="50" class="w-full h-2 bg-slate-700 rounded-full appearance-none cursor-pointer">
+                                <div class="flex justify-between text-xs text-slate-500 mt-1">
+                                    <span>Neutra</span>
+                                    <span>Expressiva</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Avatar Selection -->
+                <div class="glass rounded-2xl p-6 lg:p-8">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="font-display font-bold text-xl">Avatar Professor IA</h3>
+                        <div class="flex gap-2">
+                            <span class="px-2 py-1 rounded-lg bg-accent-pink/10 text-accent-pink text-xs font-semibold">HeyGen</span>
+                            <span class="px-2 py-1 rounded-lg bg-accent-teal/10 text-accent-teal text-xs font-semibold">Synthesia</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div class="avatar-option selected p-4 rounded-xl bg-slate-800/50 text-center" onclick="selectAvatar(this)">
+                            <div class="w-20 h-20 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-edu-400/20 to-accent-purple/20 flex items-center justify-center text-4xl">
+                                👩‍🏫
+                            </div>
+                            <div class="font-semibold text-sm">Professora Ana</div>
+                            <div class="text-xs text-slate-500 mt-1">Formal e didática</div>
+                            <div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 text-xs">
+                                <i data-lucide="check" class="w-3 h-3"></i>
+                                <span>Sincronia labial</span>
+                            </div>
+                        </div>
+
+                        <div class="avatar-option p-4 rounded-xl bg-slate-800/50 text-center" onclick="selectAvatar(this)">
+                            <div class="w-20 h-20 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-accent-teal/20 to-accent-lime/20 flex items-center justify-center text-4xl">
+                                👨‍🏫
+                            </div>
+                            <div class="font-semibold text-sm">Professor Carlos</div>
+                            <div class="text-xs text-slate-500 mt-1">Conversacional</div>
+                            <div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 text-xs">
+                                <i data-lucide="check" class="w-3 h-3"></i>
+                                <span>Sincronia labial</span>
+                            </div>
+                        </div>
+
+                        <div class="avatar-option p-4 rounded-xl bg-slate-800/50 text-center" onclick="selectAvatar(this)">
+                            <div class="w-20 h-20 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-accent-pink/20 to-accent-orange/20 flex items-center justify-center text-4xl">
+                                👩‍🔬
+                            </div>
+                            <div class="font-semibold text-sm">Dra. Helena</div>
+                            <div class="text-xs text-slate-500 mt-1">Científica</div>
+                            <div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 text-xs">
+                                <i data-lucide="check" class="w-3 h-3"></i>
+                                <span>Sincronia labial</span>
+                            </div>
+                        </div>
+
+                        <div class="avatar-option p-4 rounded-xl bg-slate-800/50 text-center" onclick="selectAvatar(this)">
+                            <div class="w-20 h-20 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-accent-purple/20 to-edu-500/20 flex items-center justify-center text-4xl">
+                                🧑‍💻
+                            </div>
+                            <div class="font-semibold text-sm">Prof. Tech</div>
+                            <div class="text-xs text-slate-500 mt-1">Moderno e dinâmico</div>
+                            <div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 text-xs">
+                                <i data-lucide="check" class="w-3 h-3"></i>
+                                <span>Sincronia labial</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="w-full py-3 rounded-xl border border-dashed border-slate-600 text-slate-400 hover:border-edu-500 hover:text-edu-400 transition-colors flex items-center justify-center gap-2 text-sm">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        Criar Avatar Personalizado
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- NotebookLM+ Section -->
+    <section id="notebooklm" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-orange/10 border border-accent-orange/20 text-accent-orange text-xs font-semibold mb-4">NOTEBOOKLM MELHORADO</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Além do<br><span class="gradient-text">NotebookLM</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Não apenas resumos em áudio. Criamos experiências multimídia completas com debate, Q&A e exemplos práticos.</p>
+            </div>
+
+            <!-- Podcast Mode -->
+            <div class="glass rounded-2xl p-6 lg:p-8 mb-8">
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-accent-orange/20 to-accent-pink/20 flex items-center justify-center">
+                            <i data-lucide="podcast" class="w-6 h-6 text-accent-orange"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-display font-bold text-xl">Modo Podcast</h3>
+                            <p class="text-sm text-slate-400">Dois apresentadores discutindo o conteúdo</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button class="p-2 rounded-lg glass hover:bg-white/10 transition-colors" onclick="togglePlayPodcast()">
+                            <i data-lucide="play" class="w-5 h-5 text-accent-orange" id="podcastPlayBtn"></i>
+                        </button>
+                        <button class="p-2 rounded-lg glass hover:bg-white/10 transition-colors">
+                            <i data-lucide="download" class="w-5 h-5 text-slate-400"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Podcast Visualization -->
+                <div class="bg-slate-900/50 rounded-xl p-6 mb-4">
+                    <div class="flex items-center justify-center gap-8 mb-6">
+                        <div class="text-center">
+                            <div class="podcast-avatar mb-2">A</div>
+                            <div class="text-sm font-semibold">Ana</div>
+                            <div class="text-xs text-slate-500">Apresentadora</div>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <div class="voice-wave">
+                                <span style="height: 60%; animation-delay: 0s;"></span>
+                                <span style="height: 100%; animation-delay: 0.1s;"></span>
+                                <span style="height: 40%; animation-delay: 0.2s;"></span>
+                                <span style="height: 80%; animation-delay: 0.3s;"></span>
+                                <span style="height: 50%; animation-delay: 0.4s;"></span>
+                            </div>
+                        </div>
+                        <div class="text-center">
+                            <div class="podcast-avatar mb-2" style="background: linear-gradient(135deg, #ec4899, #f97316);">B</div>
+                            <div class="text-sm font-semibold">Bruno</div>
+                            <div class="text-xs text-slate-500">Especialista</div>
+                        </div>
+                    </div>
+
+                    <!-- Chat Bubbles -->
+                    <div class="space-y-4 max-w-2xl mx-auto">
+                        <div class="chat-bubble chat-bubble-left">
+                            <p class="text-sm">Bruno, você já parou pra pensar como a relatividade de Einstein mudou completamente nossa compreensão do tempo?</p>
+                        </div>
+                        <div class="chat-bubble chat-bubble-right">
+                            <p class="text-sm">Com certeza, Ana! É fascinante como algo tão intuitivo como o tempo pode ser tão relativo. Vamos explorar isso juntos?</p>
+                        </div>
+                        <div class="chat-bubble chat-bubble-left">
+                            <p class="text-sm">Adoro! E que tal a gente usar aquele exemplo do trem e dos relógios? Acho que ajuda muito a visualizar.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Podcast Controls -->
+                <div class="flex items-center gap-4">
+                    <span class="text-xs text-slate-500">05:23</span>
+                    <div class="flex-1 h-1.5 bg-slate-700 rounded-full overflow-hidden cursor-pointer">
+                        <div class="h-full w-1/3 bg-gradient-to-r from-accent-orange to-accent-pink rounded-full"></div>
+                    </div>
+                    <span class="text-xs text-slate-500">18:45</span>
+                </div>
+            </div>
+
+            <!-- Additional Modes -->
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="glass rounded-xl p-5 card-hover cursor-pointer" onclick="showModeDetail('debate')">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-accent-purple/20 to-accent-pink/20 flex items-center justify-center mb-3">
+                        <i data-lucide="message-square" class="w-5 h-5 text-accent-purple"></i>
+                    </div>
+                    <h4 class="font-semibold mb-1">Debate</h4>
+                    <p class="text-xs text-slate-400">Discussão com múltiplos pontos de vista sobre o tema</p>
+                </div>
+
+                <div class="glass rounded-xl p-5 card-hover cursor-pointer" onclick="showModeDetail('qa')">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-edu-500/20 to-accent-teal/20 flex items-center justify-center mb-3">
+                        <i data-lucide="help-circle" class="w-5 h-5 text-edu-400"></i>
+                    </div>
+                    <h4 class="font-semibold mb-1">Q&A Interativo</h4>
+                    <p class="text-xs text-slate-400">Perguntas e respostas geradas automaticamente</p>
+                </div>
+
+                <div class="glass rounded-xl p-5 card-hover cursor-pointer" onclick="showModeDetail('examples')">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-accent-teal/20 to-accent-lime/20 flex items-center justify-center mb-3">
+                        <i data-lucide="lightbulb" class="w-5 h-5 text-accent-teal"></i>
+                    </div>
+                    <h4 class="font-semibold mb-1">Exemplos Práticos</h4>
+                    <p class="text-xs text-slate-400">Casos reais e aplicações do mundo cotidiano</p>
+                </div>
+
+                <div class="glass rounded-xl p-5 card-hover cursor-pointer" onclick="showModeDetail('alternative')">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-accent-orange/20 to-edu-500/20 flex items-center justify-center mb-3">
+                        <i data-lucide="shuffle" class="w-5 h-5 text-accent-orange"></i>
+                    </div>
+                    <h4 class="font-semibold mb-1">Explicações Alternativas</h4>
+                    <p class="text-xs text-slate-400">Abordagens diferentes para o mesmo conceito</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Mind Map & Study Tools Section -->
+    <section id="mindmap" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-teal/10 border border-accent-teal/20 text-accent-teal text-xs font-semibold mb-4">FERRAMENTAS DE ESTUDO</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Aprenda de<br><span class="gradient-text">Todas as Formas</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Mapas mentais interativos, flashcards e simulados para fixar o conteúdo de forma eficiente.</p>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-8">
+                <!-- Interactive Mind Map -->
+                <div class="glass rounded-2xl p-6">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="font-display font-bold text-xl">Mapa Mental Interativo</h3>
+                        <div class="flex gap-2">
+                            <button class="p-2 rounded-lg glass hover:bg-white/10 transition-colors" title="Zoom In">
+                                <i data-lucide="zoom-in" class="w-4 h-4 text-slate-400"></i>
+                            </button>
+                            <button class="p-2 rounded-lg glass hover:bg-white/10 transition-colors" title="Zoom Out">
+                                <i data-lucide="zoom-out" class="w-4 h-4 text-slate-400"></i>
+                            </button>
+                            <button class="p-2 rounded-lg glass hover:bg-white/10 transition-colors" title="Download">
+                                <i data-lucide="download" class="w-4 h-4 text-slate-400"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900/50 rounded-xl p-6 min-h-[400px] relative overflow-hidden" id="mindmapContainer">
+                        <!-- Central Node -->
+                        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+                            <div class="mindmap-node w-24 h-24 rounded-2xl bg-gradient-to-br from-edu-500 to-accent-purple flex items-center justify-center text-white font-bold text-sm text-center shadow-lg shadow-edu-500/30">
+                                Física<br>Quântica
+                            </div>
+                        </div>
+
+                        <!-- Branch 1 -->
+                        <div class="absolute top-[15%] left-[20%]">
+                            <div class="mindmap-node w-20 h-20 rounded-xl bg-gradient-to-br from-accent-teal/80 to-accent-lime/80 flex items-center justify-center text-white font-semibold text-xs text-center shadow-lg">
+                                Dualidade<br>Onda-Partícula
+                            </div>
+                        </div>
+
+                        <!-- Branch 2 -->
+                        <div class="absolute top-[10%] right-[25%]">
+                            <div class="mindmap-node w-20 h-20 rounded-xl bg-gradient-to-br from-accent-pink/80 to-accent-orange/80 flex items-center justify-center text-white font-semibold text-xs text-center shadow-lg">
+                                Princípio da<br>Incerteza
+                            </div>
+                        </div>
+
+                        <!-- Branch 3 -->
+                        <div class="absolute bottom-[20%] left-[15%]">
+                            <div class="mindmap-node w-20 h-20 rounded-xl bg-gradient-to-br from-accent-purple/80 to-edu-500/80 flex items-center justify-center text-white font-semibold text-xs text-center shadow-lg">
+                                Equação de<br>Schrodinger
+                            </div>
+                        </div>
+
+                        <!-- Branch 4 -->
+                        <div class="absolute bottom-[15%] right-[20%]">
+                            <div class="mindmap-node w-20 h-20 rounded-xl bg-gradient-to-br from-edu-400/80 to-accent-teal/80 flex items-center justify-center text-white font-semibold text-xs text-center shadow-lg">
+                                Entrelaçamento<br>Quântico
+                            </div>
+                        </div>
+
+                        <!-- Connection Lines (SVG) -->
+                        <svg class="absolute inset-0 w-full h-full pointer-events-none" style="z-index: -1;">
+                            <line x1="50%" y1="50%" x2="25%" y2="25%" stroke="rgba(56,189,248,0.3)" stroke-width="2" stroke-dasharray="5,5"/>
+                            <line x1="50%" y1="50%" x2="75%" y2="20%" stroke="rgba(236,72,153,0.3)" stroke-width="2" stroke-dasharray="5,5"/>
+                            <line x1="50%" y1="50%" x2="22%" y2="75%" stroke="rgba(139,92,246,0.3)" stroke-width="2" stroke-dasharray="5,5"/>
+                            <line x1="50%" y1="50%" x2="78%" y2="78%" stroke="rgba(20,184,166,0.3)" stroke-width="2" stroke-dasharray="5,5"/>
+                        </svg>
+                    </div>
+
+                    <div class="mt-4 flex items-center justify-between">
+                        <div class="text-xs text-slate-500">Clique nos nós para expandir</div>
+                        <div class="flex gap-2">
+                            <span class="px-2 py-1 rounded-lg bg-edu-500/10 text-edu-400 text-xs">4 tópicos</span>
+                            <span class="px-2 py-1 rounded-lg bg-accent-purple/10 text-accent-purple text-xs">12 subtópicos</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flashcards & Quiz -->
+                <div class="space-y-6">
+                    <!-- Flashcards -->
+                    <div class="glass rounded-2xl p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-display font-bold text-lg">Flashcards Automáticos</h3>
+                            <span class="text-xs text-slate-500">3/12</span>
+                        </div>
+
+                        <div class="flashcard w-full aspect-[16/10] cursor-pointer" onclick="flipCard(this)">
+                            <div class="flashcard-inner w-full h-full relative">
+                                <!-- Front -->
+                                <div class="flashcard-front absolute inset-0 rounded-xl bg-gradient-to-br from-edu-600 to-accent-purple p-6 flex flex-col items-center justify-center text-center">
+                                    <div class="text-xs text-white/60 mb-2">FRENTE</div>
+                                    <h4 class="text-lg font-bold text-white">O que é o Princípio da Incerteza de Heisenberg?</h4>
+                                    <div class="mt-4 text-xs text-white/60">Clique para virar</div>
+                                </div>
+                                <!-- Back -->
+                                <div class="flashcard-back absolute inset-0 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 p-6 flex flex-col items-center justify-center text-center border border-slate-700">
+                                    <div class="text-xs text-slate-500 mb-2">VERSO</div>
+                                    <p class="text-sm text-slate-300">É impossível determinar simultaneamente e com precisão a posição e o momento linear de uma partícula. Quanto mais precisa for a medição de uma, menos precisa será a outra.</p>
+                                    <div class="formula-box mt-4 text-xs">Δx · Δp ≥ ℏ/2</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-center gap-3 mt-4">
+                            <button class="p-2 rounded-lg glass hover:bg-red-500/10 hover:text-red-400 transition-colors" onclick="rateCard('hard')">
+                                <i data-lucide="x" class="w-5 h-5"></i>
+                            </button>
+                            <button class="p-2 rounded-lg glass hover:bg-yellow-500/10 hover:text-yellow-400 transition-colors" onclick="rateCard('medium')">
+                                <i data-lucide="minus" class="w-5 h-5"></i>
+                            </button>
+                            <button class="p-2 rounded-lg glass hover:bg-green-500/10 hover:text-green-400 transition-colors" onclick="rateCard('easy')">
+                                <i data-lucide="check" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Quick Quiz -->
+                    <div class="glass rounded-2xl p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-display font-bold text-lg">Simulado Rápido</h3>
+                            <span class="px-2 py-1 rounded-lg bg-accent-lime/10 text-accent-lime text-xs font-semibold">+10 XP</span>
+                        </div>
+
+                        <div class="mb-4">
+                            <p class="text-sm font-medium mb-3">Qual experimento comprovou a natureza ondulatória do elétron?</p>
+                            <div class="space-y-2">
+                                <div class="quiz-option p-3 rounded-xl border border-slate-700 bg-slate-800/30 flex items-center gap-3" onclick="selectQuizOption(this, false)">
+                                    <div class="w-6 h-6 rounded-full border-2 border-slate-600 flex items-center justify-center text-xs font-bold">A</div>
+                                    <span class="text-sm">Experimento da gota de óleo (Millikan)</span>
+                                </div>
+                                <div class="quiz-option p-3 rounded-xl border border-slate-700 bg-slate-800/30 flex items-center gap-3" onclick="selectQuizOption(this, true)">
+                                    <div class="w-6 h-6 rounded-full border-2 border-slate-600 flex items-center justify-center text-xs font-bold">B</div>
+                                    <span class="text-sm">Experimento da dupla fenda (Young)</span>
+                                </div>
+                                <div class="quiz-option p-3 rounded-xl border border-slate-700 bg-slate-800/30 flex items-center gap-3" onclick="selectQuizOption(this, false)">
+                                    <div class="w-6 h-6 rounded-full border-2 border-slate-600 flex items-center justify-center text-xs font-bold">C</div>
+                                    <span class="text-sm">Experimento do fotoelettrico (Einstein)</span>
+                                </div>
+                                <div class="quiz-option p-3 rounded-xl border border-slate-700 bg-slate-800/30 flex items-center gap-3" onclick="selectQuizOption(this, false)">
+                                    <div class="w-6 h-6 rounded-full border-2 border-slate-600 flex items-center justify-center text-xs font-bold">D</div>
+                                    <span class="text-sm">Experimento de Rutherford</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button class="w-full py-2.5 rounded-xl bg-edu-600 hover:bg-edu-500 text-white font-semibold text-sm transition-colors" onclick="nextQuestion()">
+                            Próxima Questão
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Video Editor Section -->
+    <section id="editor" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-purple/10 border border-accent-purple/20 text-accent-purple text-xs font-semibold mb-4">EDITOR DE VÍDEO IA</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Edite com<br><span class="gradient-text">Inteligência</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Ferramentas profissionais de edição com assistência de IA para refinar cada detalhe da sua videoaula.</p>
+            </div>
+
+            <!-- Editor Interface -->
+            <div class="glass rounded-2xl overflow-hidden">
+                <!-- Editor Toolbar -->
+                <div class="flex items-center gap-2 p-4 border-b border-slate-700/50 overflow-x-auto hide-scrollbar">
+                    <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" title="Desfazer">
+                        <i data-lucide="undo" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+                    <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" title="Refazer">
+                        <i data-lucide="redo" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+                    <div class="w-px h-6 bg-slate-700 mx-2"></div>
+                    <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" title="Cortar">
+                        <i data-lucide="scissors" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+                    <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" title="Dividir">
+                        <i data-lucide="split" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+                    <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" title="Transição">
+                        <i data-lucide="blend" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+                    <div class="w-px h-6 bg-slate-700 mx-2"></div>
+                    <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" title="Texto">
+                        <i data-lucide="type" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+                    <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" title="Imagem">
+                        <i data-lucide="image" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+                    <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" title="Forma">
+                        <i data-lucide="shapes" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+                    <div class="w-px h-6 bg-slate-700 mx-2"></div>
+                    <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" title="Velocidade">
+                        <i data-lucide="gauge" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+                    <button class="p-2 rounded-lg hover:bg-white/5 transition-colors" title="Volume">
+                        <i data-lucide="volume-2" class="w-4 h-4 text-slate-400"></i>
+                    </button>
+                    <div class="flex-1"></div>
+                    <button class="px-4 py-2 rounded-lg bg-edu-600 hover:bg-edu-500 text-white text-sm font-semibold transition-colors flex items-center gap-2">
+                        <i data-lucide="wand-2" class="w-4 h-4"></i>
+                        Auto-Editar
+                    </button>
+                </div>
+
+                <!-- Editor Workspace -->
+                <div class="grid lg:grid-cols-3 gap-0">
+                    <!-- Preview -->
+                    <div class="lg:col-span-2 p-4">
+                        <div class="video-preview relative group">
+                            <div class="absolute inset-0 flex items-center justify-center z-10">
+                                <button class="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center hover:scale-110 transition-transform">
+                                    <i data-lucide="play" class="w-8 h-8 text-white fill-white"></i>
+                                </button>
+                            </div>
+                            <div class="absolute bottom-4 left-4 right-4 z-10 flex items-center justify-between">
+                                <div>
+                                    <div class="text-sm font-semibold text-white">Cena 3: Equação de Schrodinger</div>
+                                    <div class="text-xs text-white/70">00:05:23 - 00:08:45</div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <span class="quality-badge quality-hd"><i data-lucide="monitor" class="w-3 h-3"></i> HD</span>
+                                </div>
+                            </div>
+                            <!-- Preview Content -->
+                            <div class="absolute inset-0 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-800 flex items-center justify-center">
+                                <div class="text-center">
+                                    <div class="formula-box text-lg mb-4 inline-block">iℏ ∂ψ/∂t = Ĥψ</div>
+                                    <div class="text-sm text-slate-400">Equação de Schrodinger</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Scene Thumbnails -->
+                        <div class="flex gap-2 mt-4 overflow-x-auto hide-scrollbar pb-2">
+                            <div class="scene-thumbnail w-32 shrink-0 bg-slate-800 flex items-center justify-center text-xs text-slate-500">
+                                <span>Intro</span>
+                            </div>
+                            <div class="scene-thumbnail w-32 shrink-0 bg-slate-800 flex items-center justify-center text-xs text-slate-500">
+                                <span>Contexto</span>
+                            </div>
+                            <div class="scene-thumbnail active w-32 shrink-0 bg-gradient-to-br from-edu-900 to-slate-900 flex items-center justify-center text-xs text-white ring-2 ring-edu-400">
+                                <span>Equação</span>
+                            </div>
+                            <div class="scene-thumbnail w-32 shrink-0 bg-slate-800 flex items-center justify-center text-xs text-slate-500">
+                                <span>Exemplo</span>
+                            </div>
+                            <div class="scene-thumbnail w-32 shrink-0 bg-slate-800 flex items-center justify-center text-xs text-slate-500">
+                                <span>Resumo</span>
+                            </div>
+                            <button class="w-32 shrink-0 rounded-lg border-2 border-dashed border-slate-700 flex items-center justify-center text-slate-500 hover:border-edu-500 hover:text-edu-400 transition-colors">
+                                <i data-lucide="plus" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Properties Panel -->
+                    <div class="border-l border-slate-700/50 p-4 space-y-6">
+                        <!-- Script Editor -->
+                        <div>
+                            <h4 class="font-semibold text-sm mb-3 flex items-center gap-2">
+                                <i data-lucide="file-text" class="w-4 h-4 text-edu-400"></i>
+                                Roteiro
+                            </h4>
+                            <div class="p-3 rounded-xl bg-slate-800/50 border border-slate-700">
+                                <p class="text-xs text-slate-300 leading-relaxed">"A equação de Schrodinger é fundamental na mecânica quântica. Ela descreve como o estado quântico de um sistema físico muda com o tempo..."</p>
+                            </div>
+                            <button class="mt-2 text-xs text-edu-400 hover:text-edu-300 flex items-center gap-1">
+                                <i data-lucide="edit-3" class="w-3 h-3"></i>
+                                Editar roteiro
+                            </button>
+                        </div>
+
+                        <!-- Voice Settings -->
+                        <div>
+                            <h4 class="font-semibold text-sm mb-3 flex items-center gap-2">
+                                <i data-lucide="mic" class="w-4 h-4 text-accent-pink"></i>
+                                Voz
+                            </h4>
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-slate-400">Personagem</span>
+                                    <span class="text-white">Dra. Carolina</span>
+                                </div>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-slate-400">Velocidade</span>
+                                    <span class="text-white">1.0x</span>
+                                </div>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-slate-400">Tom</span>
+                                    <span class="text-white">Didático</span>
+                                </div>
+                            </div>
+                            <button class="mt-2 w-full py-2 rounded-lg glass text-xs text-slate-300 hover:text-white transition-colors">
+                                Alterar Voz
+                            </button>
+                        </div>
+
+                        <!-- Visual Settings -->
+                        <div>
+                            <h4 class="font-semibold text-sm mb-3 flex items-center gap-2">
+                                <i data-lucide="palette" class="w-4 h-4 text-accent-purple"></i>
+                                Visual
+                            </h4>
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-slate-400">Tema</span>
+                                    <span class="text-white">Escuro Acadêmico</span>
+                                </div>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-slate-400">Transição</span>
+                                    <span class="text-white">Deslizar Suave</span>
+                                </div>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-slate-400">Zoom</span>
+                                    <span class="text-white">Automático</span>
+                                </div>
+                            </div>
+                            <button class="mt-2 w-full py-2 rounded-lg glass text-xs text-slate-300 hover:text-white transition-colors">
+                                Personalizar Visual
+                            </button>
+                        </div>
+
+                        <!-- AI Suggestions -->
+                        <div class="p-3 rounded-xl bg-gradient-to-br from-edu-500/10 to-accent-purple/10 border border-edu-500/20">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i data-lucide="sparkles" class="w-4 h-4 text-edu-400"></i>
+                                <span class="text-xs font-semibold text-edu-400">Sugestão da IA</span>
+                            </div>
+                            <p class="text-xs text-slate-400 mb-2">Adicionar uma animação mostrando a evolução da função de onda no tempo poderia melhorar a compreensão em 40%.</p>
+                            <button class="text-xs text-edu-400 hover:text-edu-300 font-semibold">Aplicar sugestão</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Timeline -->
+                <div class="border-t border-slate-700/50 p-4">
+                    <div class="editor-timeline relative">
+                        <!-- Video Track -->
+                        <div class="editor-timeline-track" style="left: 0%; width: 30%; top: 10%; height: 35%;"></div>
+                        <div class="editor-timeline-track" style="left: 35%; width: 25%; top: 10%; height: 35%; background: rgba(139,92,246,0.3);"></div>
+                        <div class="editor-timeline-track" style="left: 65%; width: 30%; top: 10%; height: 35%; background: rgba(236,72,153,0.3);"></div>
+
+                        <!-- Audio Track -->
+                        <div class="editor-timeline-track" style="left: 0%; width: 95%; top: 55%; height: 35%; background: rgba(56,189,248,0.2);"></div>
+
+                        <!-- Cursor -->
+                        <div class="editor-timeline-cursor" style="left: 35%;"></div>
+
+                        <!-- Time Markers -->
+                        <div class="absolute bottom-1 left-0 text-xs text-slate-500">00:00</div>
+                        <div class="absolute bottom-1 left-1/4 text-xs text-slate-500">03:00</div>
+                        <div class="absolute bottom-1 left-2/4 text-xs text-slate-500">06:00</div>
+                        <div class="absolute bottom-1 left-3/4 text-xs text-slate-500">09:00</div>
+                        <div class="absolute bottom-1 right-0 text-xs text-slate-500">12:00</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Export Section -->
+    <section id="export" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-lime/10 border border-accent-lime/20 text-accent-lime text-xs font-semibold mb-4">EXPORTAÇÃO</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Compartilhe em<br><span class="gradient-text">Qualquer Plataforma</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Exporte sua videoaula nos formatos mais populares ou publique diretamente nas redes sociais.</p>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-4xl mx-auto">
+                <div class="export-format selected glass rounded-xl p-6 text-center border-2 border-edu-500 cursor-pointer" onclick="selectExport(this)">
+                    <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-edu-500/20 to-edu-600/20 flex items-center justify-center">
+                        <i data-lucide="video" class="w-7 h-7 text-edu-400"></i>
+                    </div>
+                    <h4 class="font-semibold mb-1">MP4</h4>
+                    <p class="text-xs text-slate-500">Vídeo em alta qualidade</p>
+                    <div class="mt-3 flex justify-center gap-1">
+                        <span class="quality-badge quality-4k">4K</span>
+                        <span class="quality-badge quality-hd">HD</span>
+                    </div>
+                </div>
+
+                <div class="export-format glass rounded-xl p-6 text-center border-2 border-transparent cursor-pointer" onclick="selectExport(this)">
+                    <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-red-500/20 to-red-600/20 flex items-center justify-center">
+                        <i data-lucide="youtube" class="w-7 h-7 text-red-400"></i>
+                    </div>
+                    <h4 class="font-semibold mb-1">YouTube</h4>
+                    <p class="text-xs text-slate-500">Publique diretamente</p>
+                    <div class="mt-3 text-xs text-slate-500">Thumbnail automática</div>
+                </div>
+
+                <div class="export-format glass rounded-xl p-6 text-center border-2 border-transparent cursor-pointer" onclick="selectExport(this)">
+                    <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-slate-700/50 to-slate-800/50 flex items-center justify-center">
+                        <i data-lucide="smartphone" class="w-7 h-7 text-white"></i>
+                    </div>
+                    <h4 class="font-semibold mb-1">TikTok / Reels</h4>
+                    <p class="text-xs text-slate-500">Formato vertical 9:16</p>
+                    <div class="mt-3 text-xs text-slate-500">Legendas automáticas</div>
+                </div>
+
+                <div class="export-format glass rounded-xl p-6 text-center border-2 border-transparent cursor-pointer" onclick="selectExport(this)">
+                    <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-accent-purple/20 to-accent-pink/20 flex items-center justify-center">
+                        <i data-lucide="headphones" class="w-7 h-7 text-accent-purple"></i>
+                    </div>
+                    <h4 class="font-semibold mb-1">Podcast MP3</h4>
+                    <p class="text-xs text-slate-500">Apenas áudio</p>
+                    <div class="mt-3 text-xs text-slate-500">Metadados automáticos</div>
+                </div>
+
+                <div class="export-format glass rounded-xl p-6 text-center border-2 border-transparent cursor-pointer" onclick="selectExport(this)">
+                    <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-accent-orange/20 to-accent-pink/20 flex items-center justify-center">
+                        <i data-lucide="file-text" class="w-7 h-7 text-accent-orange"></i>
+                    </div>
+                    <h4 class="font-semibold mb-1">PDF Resumido</h4>
+                    <p class="text-xs text-slate-500">Material de apoio</p>
+                    <div class="mt-3 text-xs text-slate-500">Com anotações da IA</div>
+                </div>
+
+                <div class="export-format glass rounded-xl p-6 text-center border-2 border-transparent cursor-pointer" onclick="selectExport(this)">
+                    <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-accent-teal/20 to-accent-lime/20 flex items-center justify-center">
+                        <i data-lucide="share-2" class="w-7 h-7 text-accent-teal"></i>
+                    </div>
+                    <h4 class="font-semibold mb-1">Link Compartilhável</h4>
+                    <p class="text-xs text-slate-500">Acesso online</p>
+                    <div class="mt-3 text-xs text-slate-500">Analytics incluído</div>
+                </div>
+            </div>
+
+            <!-- Export Progress -->
+            <div class="mt-8 max-w-2xl mx-auto">
+                <button onclick="startExport()" class="w-full py-4 bg-gradient-to-r from-edu-500 to-accent-purple hover:from-edu-400 hover:to-accent-purple/80 text-white font-bold rounded-2xl transition-all hover:shadow-xl hover:shadow-edu-500/25 flex items-center justify-center gap-3 text-lg">
+                    <i data-lucide="download" class="w-5 h-5"></i>
+                    Exportar Videoaula
+                </button>
+
+                <div id="exportProgress" class="hidden mt-6 glass rounded-2xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-edu-500/20 flex items-center justify-center animate-spin">
+                                <i data-lucide="loader" class="w-5 h-5 text-edu-400"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold">Exportando videoaula...</div>
+                                <div class="text-sm text-slate-400" id="exportStep">Renderizando cenas</div>
+                            </div>
+                        </div>
+                        <div class="text-2xl font-bold gradient-text" id="exportPercent">0%</div>
+                    </div>
+                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <div id="exportBar" class="h-full bg-gradient-to-r from-edu-400 to-accent-purple rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Grid Section -->
+    <section id="features" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-edu-500/10 border border-edu-500/20 text-edu-400 text-xs font-semibold mb-4">FUNCIONALIDADES</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Tudo que Você<br><span class="gradient-text">Precisa</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Uma plataforma completa com todas as ferramentas para criar videoaulas profissionais com IA.</p>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="glass rounded-2xl p-6 card-hover group">
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="upload-cloud" class="w-6 h-6 text-edu-400"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Upload Inteligente</h3>
+                    <p class="text-sm text-slate-400">Suporta PDF, PPTX, DOCX, imagens, links e artigos científicos com análise automática.</p>
+                </div>
+
+                <div class="glass rounded-2xl p-6 card-hover group">
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="brain" class="w-6 h-6 text-accent-purple"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Análise por IA</h3>
+                    <p class="text-sm text-slate-400">Identifica capítulos, tópicos, conceitos, fórmulas e cria roteiros pedagógicos adaptados.</p>
+                </div>
+
+                <div class="glass rounded-2xl p-6 card-hover group">
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="video" class="w-6 h-6 text-accent-pink"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Videoaulas Animadas</h3>
+                    <p class="text-sm text-slate-400">Geração automática de slides animados, infográficos, mapas mentais e efeitos visuais.</p>
+                </div>
+
+                <div class="glass rounded-2xl p-6 card-hover group">
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="mic" class="w-6 h-6 text-accent-teal"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Vozes Premium</h3>
+                    <p class="text-sm text-slate-400">Integração com OpenAI TTS, ElevenLabs, Cartesia e Azure Neural Voices em PT-BR natural.</p>
+                </div>
+
+                <div class="glass rounded-2xl p-6 card-hover group">
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="user" class="w-6 h-6 text-accent-orange"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Avatar Professor IA</h3>
+                    <p class="text-sm text-slate-400">Avatares realistas com sincronização labial perfeita via HeyGen, Tavus e Synthesia.</p>
+                </div>
+
+                <div class="glass rounded-2xl p-6 card-hover group">
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="podcast" class="w-6 h-6 text-accent-lime"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Modo Podcast</h3>
+                    <p class="text-sm text-slate-400">Geração de podcasts com dois apresentadores, debates e discussões sobre o conteúdo.</p>
+                </div>
+
+                <div class="glass rounded-2xl p-6 card-hover group">
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="git-branch" class="w-6 h-6 text-edu-400"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Mapa Mental</h3>
+                    <p class="text-sm text-slate-400">Mapas mentais interativos, flashcards automáticos e questões de revisão.</p>
+                </div>
+
+                <div class="glass rounded-2xl p-6 card-hover group">
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="scissors" class="w-6 h-6 text-accent-purple"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Editor de Vídeo IA</h3>
+                    <p class="text-sm text-slate-400">Edite voz, avatar, velocidade, cenas e roteiro com sugestões inteligentes da IA.</p>
+                </div>
+
+                <div class="glass rounded-2xl p-6 card-hover group">
+                    <div class="feature-icon mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="download" class="w-6 h-6 text-accent-pink"></i>
+                    </div>
+                    <h3 class="font-semibold text-lg mb-2">Exportação Multipla</h3>
+                    <p class="text-sm text-slate-400">MP4, YouTube, TikTok, Instagram Reels, PDF e Podcast MP3 com um clique.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section id="how-it-works" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-teal/10 border border-accent-teal/20 text-accent-teal text-xs font-semibold mb-4">COMO FUNCIONA</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">De PDF para<br><span class="gradient-text">Videoaula em 3 Passos</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Processo simplificado e automatizado. Você faz o upload, a IA faz a mágica.</p>
+            </div>
+
+            <div class="grid lg:grid-cols-3 gap-8 relative">
+                <!-- Connection Lines (Desktop) -->
+                <div class="hidden lg:block absolute top-1/2 left-1/3 right-1/3 h-0.5 bg-gradient-to-r from-edu-500 to-accent-purple"></div>
+                <div class="hidden lg:block absolute top-1/2 left-2/3 right-1/3 h-0.5 bg-gradient-to-r from-accent-purple to-accent-pink"></div>
+
+                <!-- Step 1 -->
+                <div class="text-center">
+                    <div class="relative inline-block mb-6">
+                        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-edu-500 to-edu-600 flex items-center justify-center text-3xl shadow-xl shadow-edu-500/30 mx-auto">
+                            <i data-lucide="upload" class="w-10 h-10 text-white"></i>
+                        </div>
+                        <div class="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-white text-slate-900 font-bold flex items-center justify-center text-sm">1</div>
+                    </div>
+                    <h3 class="font-display font-bold text-xl mb-3">Faça o Upload</h3>
+                    <p class="text-sm text-slate-400">Envie seu PDF, PPTX, DOCX, imagens ou cole um link. Nossa IA suporta todos os formatos acadêmicos.</p>
+                    <div class="mt-4 flex flex-wrap justify-center gap-2">
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">PDF</span>
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">PPTX</span>
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">DOCX</span>
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">URL</span>
+                    </div>
+                </div>
+
+                <!-- Step 2 -->
+                <div class="text-center">
+                    <div class="relative inline-block mb-6">
+                        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-accent-purple to-accent-pink flex items-center justify-center text-3xl shadow-xl shadow-accent-purple/30 mx-auto">
+                            <i data-lucide="sparkles" class="w-10 h-10 text-white"></i>
+                        </div>
+                        <div class="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-white text-slate-900 font-bold flex items-center justify-center text-sm">2</div>
+                    </div>
+                    <h3 class="font-display font-bold text-xl mb-3">IA Processa</h3>
+                    <p class="text-sm text-slate-400">A IA analisa o conteúdo, identifica estrutura, cria roteiro pedagógico e gera elementos visuais em segundos.</p>
+                    <div class="mt-4 flex flex-wrap justify-center gap-2">
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">Análise</span>
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">Roteiro</span>
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">Visual</span>
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">Áudio</span>
+                    </div>
+                </div>
+
+                <!-- Step 3 -->
+                <div class="text-center">
+                    <div class="relative inline-block mb-6">
+                        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-accent-pink to-accent-orange flex items-center justify-center text-3xl shadow-xl shadow-accent-pink/30 mx-auto">
+                            <i data-lucide="play-circle" class="w-10 h-10 text-white"></i>
+                        </div>
+                        <div class="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-white text-slate-900 font-bold flex items-center justify-center text-sm">3</div>
+                    </div>
+                    <h3 class="font-display font-bold text-xl mb-3">Assista e Exporte</h3>
+                    <p class="text-sm text-slate-400">Sua videoaula está pronta! Assista, edite se necessário e exporte para qualquer plataforma.</p>
+                    <div class="mt-4 flex flex-wrap justify-center gap-2">
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">MP4</span>
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">YouTube</span>
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">TikTok</span>
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs text-slate-400">MP3</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Demo Section -->
+    <section id="demo" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-pink/10 border border-accent-pink/20 text-accent-pink text-xs font-semibold mb-4">DEMONSTRAÇÃO</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Veja a<br><span class="gradient-text">Magia Acontecer</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Assista como um PDF se transforma em uma videoaula completa com narração e animações.</p>
+            </div>
+
+            <div class="max-w-4xl mx-auto">
+                <div class="demo-video-container relative">
+                    <div class="aspect-video bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl flex items-center justify-center relative overflow-hidden">
+                        <!-- Demo Animation -->
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <div class="text-center z-10">
+                                <div class="w-24 h-24 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-edu-500 to-accent-purple flex items-center justify-center animate-pulse-slow">
+                                    <i data-lucide="file-text" class="w-12 h-12 text-white"></i>
+                                </div>
+                                <div class="flex items-center justify-center gap-4 mb-4">
+                                    <div class="w-12 h-0.5 bg-gradient-to-r from-edu-500 to-accent-purple"></div>
+                                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-accent-purple to-accent-pink flex items-center justify-center">
+                                        <i data-lucide="arrow-right" class="w-4 h-4 text-white"></i>
+                                    </div>
+                                    <div class="w-12 h-0.5 bg-gradient-to-r from-accent-purple to-accent-pink"></div>
+                                </div>
+                                <div class="w-24 h-24 mx-auto rounded-2xl bg-gradient-to-br from-accent-pink to-accent-orange flex items-center justify-center">
+                                    <i data-lucide="play-circle" class="w-12 h-12 text-white"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Animated Particles -->
+                        <div class="absolute inset-0 pointer-events-none">
+                            <div class="absolute top-1/4 left-1/4 w-2 h-2 rounded-full bg-edu-400 animate-float"></div>
+                            <div class="absolute top-1/3 right-1/3 w-3 h-3 rounded-full bg-accent-purple animate-float" style="animation-delay: 1s;"></div>
+                            <div class="absolute bottom-1/4 left-1/3 w-2 h-2 rounded-full bg-accent-pink animate-float" style="animation-delay: 2s;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Demo Info -->
+                    <div class="absolute bottom-0 left-0 right-0 p-6 z-10">
+                        <div class="flex items-end justify-between">
+                            <div>
+                                <h3 class="text-xl font-bold text-white mb-1">Transformação em Tempo Real</h3>
+                                <p class="text-sm text-white/70">PDF de 45 páginas → Videoaula de 12 minutos em 3 minutos</p>
+                            </div>
+                            <button onclick="playDemoVideo()" class="px-6 py-3 bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white font-semibold rounded-xl transition-all flex items-center gap-2">
+                                <i data-lucide="play" class="w-5 h-5 fill-white"></i>
+                                Assistir Demo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Demo Stats -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-8">
+                    <div class="glass rounded-xl p-4 text-center">
+                        <div class="text-2xl font-bold gradient-text">45</div>
+                        <div class="text-xs text-slate-500">Páginas do PDF</div>
+                    </div>
+                    <div class="glass rounded-xl p-4 text-center">
+                        <div class="text-2xl font-bold gradient-text">12</div>
+                        <div class="text-xs text-slate-500">Minutos de Vídeo</div>
+                    </div>
+                    <div class="glass rounded-xl p-4 text-center">
+                        <div class="text-2xl font-bold gradient-text">3</div>
+                        <div class="text-xs text-slate-500">Minutos de Geração</div>
+                    </div>
+                    <div class="glass rounded-xl p-4 text-center">
+                        <div class="text-2xl font-bold gradient-text">5</div>
+                        <div class="text-xs text-slate-500">Capítulos</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Integrations Section -->
+    <section id="integrations" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-purple/10 border border-accent-purple/20 text-accent-purple text-xs font-semibold mb-4">INTEGRAÇÕES</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Tecnologias de<br><span class="gradient-text">Ponta</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Integramos as melhores APIs de IA do mundo para oferecer a melhor experiência possível.</p>
+            </div>
+
+            <!-- AI Models -->
+            <div class="mb-12">
+                <h3 class="text-center text-sm font-semibold text-slate-500 uppercase tracking-wider mb-6">Modelos de IA</h3>
+                <div class="flex flex-wrap justify-center gap-4">
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-green-500/20 to-teal-500/20 flex items-center justify-center text-xl">🧠</div>
+                        <div>
+                            <div class="font-semibold text-sm">GPT-5.5</div>
+                            <div class="text-xs text-slate-500">OpenAI</div>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500/20 to-indigo-500/20 flex items-center justify-center text-xl">💎</div>
+                        <div>
+                            <div class="font-semibold text-sm">Gemini 2.5 Pro</div>
+                            <div class="text-xs text-slate-500">Google</div>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-500/20 to-amber-500/20 flex items-center justify-center text-xl">⚡</div>
+                        <div>
+                            <div class="font-semibold text-sm">Claude Opus</div>
+                            <div class="text-xs text-slate-500">Anthropic</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Voice & Video -->
+            <div class="mb-12">
+                <h3 class="text-center text-sm font-semibold text-slate-500 uppercase tracking-wider mb-6">Voz e Vídeo</h3>
+                <div class="flex flex-wrap justify-center gap-4">
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500/20 to-pink-500/20 flex items-center justify-center text-xl">🎙️</div>
+                        <div>
+                            <div class="font-semibold text-sm">ElevenLabs</div>
+                            <div class="text-xs text-slate-500">Vozes Ultra-Realistas</div>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500/20 to-blue-500/20 flex items-center justify-center text-xl">🔊</div>
+                        <div>
+                            <div class="font-semibold text-sm">OpenAI TTS</div>
+                            <div class="text-xs text-slate-500">Text-to-Speech</div>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-500/20 to-purple-500/20 flex items-center justify-center text-xl">🎬</div>
+                        <div>
+                            <div class="font-semibold text-sm">HeyGen</div>
+                            <div class="text-xs text-slate-500">Avatares IA</div>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-pink-500/20 to-rose-500/20 flex items-center justify-center text-xl">🎥</div>
+                        <div>
+                            <div class="font-semibold text-sm">Synthesia</div>
+                            <div class="text-xs text-slate-500">Vídeo IA</div>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-teal-500/20 to-emerald-500/20 flex items-center justify-center text-xl">📹</div>
+                        <div>
+                            <div class="font-semibold text-sm">Tavus</div>
+                            <div class="text-xs text-slate-500">Avatares Personalizados</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Infrastructure -->
+            <div>
+                <h3 class="text-center text-sm font-semibold text-slate-500 uppercase tracking-wider mb-6">Infraestrutura</h3>
+                <div class="flex flex-wrap justify-center gap-4">
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-slate-500/20 to-gray-500/20 flex items-center justify-center text-xl">⚛️</div>
+                        <div>
+                            <div class="font-semibold text-sm">Next.js + React</div>
+                            <div class="text-xs text-slate-500">Frontend</div>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-yellow-500/20 to-orange-500/20 flex items-center justify-center text-xl">🐍</div>
+                        <div>
+                            <div class="font-semibold text-sm">Python + FastAPI</div>
+                            <div class="text-xs text-slate-500">Backend</div>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500/20 to-cyan-500/20 flex items-center justify-center text-xl">🐘</div>
+                        <div>
+                            <div class="font-semibold text-sm">PostgreSQL</div>
+                            <div class="text-xs text-slate-500">Banco de Dados</div>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl px-6 py-4 flex items-center gap-3 integration-logo hover:scale-105 transition-transform cursor-pointer">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-red-500/20 to-pink-500/20 flex items-center justify-center text-xl">🎞️</div>
+                        <div>
+                            <div class="font-semibold text-sm">FFmpeg + Remotion</div>
+                            <div class="text-xs text-slate-500">Renderização</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Comparison Section -->
+    <section class="py-24 relative">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-orange/10 border border-accent-orange/20 text-accent-orange text-xs font-semibold mb-4">COMPARAÇÃO</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">EduAI vs<br><span class="gradient-text">NotebookLM</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Veja por que o EduAI Video é a evolução natural do aprendizado com IA.</p>
+            </div>
+
+            <div class="glass rounded-2xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="border-b border-slate-700/50">
+                                <th class="text-left p-4 text-sm font-semibold text-slate-400">Recurso</th>
+                                <th class="text-center p-4 text-sm font-semibold text-slate-400">NotebookLM</th>
+                                <th class="text-center p-4 text-sm font-semibold text-edu-400">EduAI Video</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="comparison-row border-b border-slate-700/30">
+                                <td class="p-4 text-sm">Resumo em áudio</td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                            <tr class="comparison-row border-b border-slate-700/30">
+                                <td class="p-4 text-sm">Videoaulas animadas</td>
+                                <td class="p-4 text-center"><i data-lucide="x-circle" class="w-5 h-5 text-red-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                            <tr class="comparison-row border-b border-slate-700/30">
+                                <td class="p-4 text-sm">Avatares realistas</td>
+                                <td class="p-4 text-center"><i data-lucide="x-circle" class="w-5 h-5 text-red-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                            <tr class="comparison-row border-b border-slate-700/30">
+                                <td class="p-4 text-sm">Narração com emoção</td>
+                                <td class="p-4 text-center"><i data-lucide="minus-circle" class="w-5 h-5 text-yellow-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                            <tr class="comparison-row border-b border-slate-700/30">
+                                <td class="p-4 text-sm">Slides animados</td>
+                                <td class="p-4 text-center"><i data-lucide="x-circle" class="w-5 h-5 text-red-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                            <tr class="comparison-row border-b border-slate-700/30">
+                                <td class="p-4 text-sm">Mapas mentais</td>
+                                <td class="p-4 text-center"><i data-lucide="x-circle" class="w-5 h-5 text-red-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                            <tr class="comparison-row border-b border-slate-700/30">
+                                <td class="p-4 text-sm">Flashcards automáticos</td>
+                                <td class="p-4 text-center"><i data-lucide="x-circle" class="w-5 h-5 text-red-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                            <tr class="comparison-row border-b border-slate-700/30">
+                                <td class="p-4 text-sm">Simulados</td>
+                                <td class="p-4 text-center"><i data-lucide="x-circle" class="w-5 h-5 text-red-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                            <tr class="comparison-row border-b border-slate-700/30">
+                                <td class="p-4 text-sm">Editor de vídeo IA</td>
+                                <td class="p-4 text-center"><i data-lucide="x-circle" class="w-5 h-5 text-red-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                            <tr class="comparison-row border-b border-slate-700/30">
+                                <td class="p-4 text-sm">Exportação multipla</td>
+                                <td class="p-4 text-center"><i data-lucide="minus-circle" class="w-5 h-5 text-yellow-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                            <tr class="comparison-row">
+                                <td class="p-4 text-sm">Níveis educacionais</td>
+                                <td class="p-4 text-center"><i data-lucide="x-circle" class="w-5 h-5 text-red-400 mx-auto"></i></td>
+                                <td class="p-4 text-center"><i data-lucide="check-circle" class="w-5 h-5 text-green-400 mx-auto"></i></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section id="pricing" class="py-24 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-accent-lime/10 border border-accent-lime/20 text-accent-lime text-xs font-semibold mb-4">PREÇOS</span>
+                <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl mb-4">Escolha seu<br><span class="gradient-text">Plano</span></h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Comece gratuitamente e evolua conforme suas necessidades.</p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+                <!-- Free Plan -->
+                <div class="pricing-card glass rounded-2xl p-8">
+                    <div class="mb-6">
+                        <h3 class="font-display font-bold text-xl mb-2">Gratuito</h3>
+                        <p class="text-sm text-slate-400">Para experimentar</p>
+                    </div>
+                    <div class="mb-6">
+                        <span class="text-4xl font-bold">R$ 0</span>
+                        <span class="text-slate-500">/mês</span>
+                    </div>
+                    <ul class="space-y-3 mb-8">
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>3 videoaulas/mês</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Até 10 páginas por PDF</span>
+                        </li>
+                            <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Resolução 720p</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>1 voz padrão</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-500">
+                            <i data-lucide="x" class="w-4 h-4 text-slate-600 shrink-0"></i>
+                            <span>Sem avatar</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-500">
+                            <i data-lucide="x" class="w-4 h-4 text-slate-600 shrink-0"></i>
+                            <span>Sem exportação</span>
+                        </li>
+                    </ul>
+                    <button class="w-full py-3 rounded-xl border border-slate-600 text-white font-semibold hover:bg-white/5 transition-colors">
+                        Começar Grátis
+                    </button>
+                </div>
+
+                <!-- Pro Plan -->
+                <div class="pricing-card pricing-popular glass rounded-2xl p-8 relative">
+                    <div class="mb-6">
+                        <h3 class="font-display font-bold text-xl mb-2">Pro</h3>
+                        <p class="text-sm text-slate-400">Para estudantes sérios</p>
+                    </div>
+                    <div class="mb-6">
+                        <span class="text-4xl font-bold gradient-text">R$ 49</span>
+                        <span class="text-slate-500">/mês</span>
+                    </div>
+                    <ul class="space-y-3 mb-8">
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>50 videoaulas/mês</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Até 100 páginas por PDF</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Resolução 1080p</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>10 vozes premium</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>2 avatares IA</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Exportação MP4 + MP3</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Mapas mentais e flashcards</span>
+                        </li>
+                    </ul>
+                    <button class="w-full py-3 rounded-xl bg-gradient-to-r from-edu-500 to-accent-purple hover:from-edu-400 hover:to-accent-purple/80 text-white font-semibold transition-all hover:shadow-lg hover:shadow-edu-500/25">
+                        Assinar Pro
+                    </button>
+                </div>
+
+                <!-- Enterprise Plan -->
+                <div class="pricing-card glass rounded-2xl p-8">
+                    <div class="mb-6">
+                        <h3 class="font-display font-bold text-xl mb-2">Enterprise</h3>
+                        <p class="text-sm text-slate-400">Para instituições</p>
+                    </div>
+                    <div class="mb-6">
+                        <span class="text-4xl font-bold">R$ 199</span>
+                        <span class="text-slate-500">/mês</span>
+                    </div>
+                    <ul class="space-y-3 mb-8">
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Videoaulas ilimitadas</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>PDFs ilimitados</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Resolução 4K</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Todas as vozes</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Avatares ilimitados</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Todas as exportações</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>API access</span>
+                        </li>
+                        <li class="flex items-center gap-3 text-sm text-slate-300">
+                            <i data-lucide="check" class="w-4 h-4 text-green-400 shrink-0"></i>
+                            <span>Suporte prioritário</span>
+                        </li>
+                    </ul>
+                    <button class="w-full py-3 rounded-xl border border-slate-600 text-white font-semibold hover:bg-white/5 transition-colors">
+                        Falar com Vendas
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
