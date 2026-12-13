@@ -1,0 +1,531 @@
+/* =========================================================
+   Maré — o jogo
+   Uma capivara, um barco, um mar com horas próprias.
+   Lançar · esperar · descer · pegar · soltar no aquário.
+   ========================================================= */
+(() => {
+  const Mar = window.Mar;
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const STORE = 'mare.v1';
+
+  /* ---------------- os peixes (40 espécies) ---------------- */
+  // corpos: 10 arquétipos; estados: comum, brilhante, enorme, antigo
+  const BODIES = [
+    { id: 'lanterna', name: 'lanterna', len: 16, body: 0.42, fin: 0.55, tail: 'fork', eye: 0.30, glow: 0.9 },
+    { id: 'folha',    name: 'folha',    len: 22, body: 0.50, fin: 0.30, tail: 'round', eye: 0.22, glow: 0.3 },
+    { id: 'agulha',   name: 'agulha',   len: 30, body: 0.16, fin: 0.20, tail: 'fork', eye: 0.14, glow: 0.2 },
+    { id: 'balao',    name: 'balão',    len: 18, body: 0.95, fin: 0.20, tail: 'fan', eye: 0.28, glow: 0.2 },
+    { id: 'peixe-sol',name: 'sol',      len: 20, body: 0.80, fin: 0.60, tail: 'fan', eye: 0.26, glow: 0.35 },
+    { id: 'fita',     name: 'fita',     len: 34, body: 0.14, fin: 0.60, tail: 'long', eye: 0.12, glow: 0.25 },
+    { id: 'pedra',    name: 'pedra',    len: 17, body: 0.72, fin: 0.15, tail: 'round', eye: 0.18, glow: 0.1 },
+    { id: 'dente',    name: 'dente',    len: 26, body: 0.30, fin: 0.45, tail: 'fork', eye: 0.22, glow: 0.15 },
+    { id: 'veu',      name: 'véu',      len: 24, body: 0.34, fin: 0.95, tail: 'long', eye: 0.20, glow: 0.5 },
+    { id: 'tambor',   name: 'tambor',   len: 21, body: 0.62, fin: 0.35, tail: 'fan', eye: 0.24, glow: 0.2 },
+  ];
+  const ADJ = ['de vidro','de brasa','de neve','de sombra','de cobre','de fumaça','de âmbar','de prata','de sal','de vento'];
+  const SUB = {
+    comum:    { pt: '',        ds: 'comum',            star: 0 },
+    brilhante:{ pt: 'brilhante',ds: 'brilha como se tivesse luz própria', star: 1 },
+    enorme:   { pt: 'enorme',  ds: 'grande demais para o barco', star: 2 },
+    antigo:   { pt: 'antigo',  ds: 'velho como o farol', star: 3 },
+  };
+  const STATE_WEIGHT = { comum: 0.60, brilhante: 0.24, enorme: 0.12, antigo: 0.04 };
+  const PALETTE = ['#bfe6e6','#a9c4f5','#f0cf9a','#8fcbc0','#d9b8f0','#f2b9a8','#9fb3e0','#e8dcc0','#a8e0b8','#f0a8b8'];
+
+  function buildSpecies() {
+    const out = [];
+    BODIES.forEach((b, bi) => {
+      Object.keys(STATE_WEIGHT).forEach((st, si) => {
+        const adj = ADJ[(bi * 3 + si * 7) % ADJ.length];
+        out.push({
+          id: b.id + '-' + st,
+          body: b,
+          state: st,
+          name: `${b.name} ${adj}` + (st === 'comum' ? '' : `, ${SUB[st].pt}`),
+          desc: st === 'comum'
+            ? `um ${b.name} ${adj}, discreto, do tamanho de uma mão`
+            : `${SUB[st].ds}`,
+          star: SUB[st].star,
+          color: PALETTE[(bi + si * 3) % PALETTE.length],
+          scale: st === 'enorme' ? 1.8 : st === 'antigo' ? 1.25 : 1,
+          depth: st === 'antigo' ? [0.55, 1] : st === 'enorme' ? [0.35, 0.85] : [0.05, 0.95],
+          hour: st === 'antigo' ? 'noite' : null,
+        });
+      });
+    });
+    return out;
+  }
+  const SPECIES = buildSpecies();
+
+  /* ---------------- save ---------------- */
+  function loadSave() {
+    try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); return s; } catch (e) { return null; }
+  }
+  function writeSave(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
+
+  const save = Object.assign({
+    caught: [], seenTutorial: false, day: 0.075, aquario: [], total: 0, firstTime: Date.now()
+  }, loadSave() || {});
+
+  /* ---------------- som: só natureza ---------------- */
+  const Som = (() => {
+    let ctx = null, master = null, on = true, started = false, seaGain = null, windGain = null;
+    function ensure() {
+      if (ctx) return ctx;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = 0.16; master.connect(ctx.destination);
+      return ctx;
+    }
+    function noise(seconds, brown) {
+      const len = ctx.sampleRate * seconds;
+      const b = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2; } else { d[i] = w * 0.7; }
+      }
+      return b;
+    }
+    function start() {
+      if (!ensure() || started) return;
+      started = true;
+      // mar
+      const s = ctx.createBufferSource(); s.buffer = noise(4, true); s.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600;
+      seaGain = ctx.createGain(); seaGain.gain.value = 0.13;
+      s.connect(lp).connect(seaGain).connect(master); s.start();
+      const l1 = ctx.createOscillator(); l1.frequency.value = 0.075;
+      const l1g = ctx.createGain(); l1g.gain.value = 0.045; l1.connect(l1g).connect(seaGain.gain); l1.start();
+      // vento
+      const w = ctx.createBufferSource(); w.buffer = noise(5, false); w.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.7;
+      windGain = ctx.createGain(); windGain.gain.value = 0.016;
+      w.connect(bp).connect(windGain).connect(master); w.start();
+      const l2 = ctx.createOscillator(); l2.frequency.value = 0.045;
+      const l2g = ctx.createGain(); l2g.gain.value = 0.011; l2.connect(l2g).connect(windGain.gain); l2.start();
+      const l3 = ctx.createOscillator(); l3.frequency.value = 0.06;
+      const l3g = ctx.createGain(); l3g.gain.value = 500; l3.connect(l3g).connect(bp.frequency); l3.start();
+    }
+    const safe = (fn) => (...a) => { try { return fn(...a); } catch (e) {} };
+    return {
+      unlock: safe(() => { const c = ensure(); if (c && c.state === 'suspended') c.resume(); }),
+      get on() { return on; },
+      setOn: safe((v) => {
+        on = v; if (v) { start(); this.unlock(); }
+        if (master) master.gain.setTargetAtTime(v ? 0.16 : 0.0001, ctx.currentTime, 0.4);
+      }),
+      splash: safe((level = 0.5, when = 0) => {
+        if (!on) return; ensure();
+        const t0 = ctx.currentTime + when;
+        const src = ctx.createBufferSource(); src.buffer = noise(0.9, false);
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+        bp.frequency.setValueAtTime(900 + level * 800, t0);
+        bp.frequency.exponentialRampToValueAtTime(300, t0 + 0.5);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.20 * level, t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.7);
+        src.connect(bp).connect(g).connect(master); src.start(t0); src.stop(t0 + 0.9);
+      }),
+      creak: safe((level = 0.4) => {
+        if (!on) return; ensure();
+        const t0 = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(120, t0); o.frequency.exponentialRampToValueAtTime(92, t0 + 0.35);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.05 * level, t0 + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+        o.connect(g).connect(master); o.start(t0); o.stop(t0 + 0.5);
+      }),
+      shimmer: safe((level = 0.5) => {
+        if (!on) return; ensure();
+        const t0 = ctx.currentTime;
+        const src = ctx.createBufferSource(); src.buffer = noise(1.4, false);
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.05 * level, t0 + 0.2);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.3);
+        src.connect(hp).connect(g).connect(master); src.start(t0); src.stop(t0 + 1.4);
+      }),
+      start,
+      setWind(k) { if (windGain && ctx) windGain.gain.setTargetAtTime(0.012 + k * 0.02, ctx.currentTime, 1.2); }
+    };
+  })();
+
+  /* ---------------- estado do jogo ---------------- */
+  const G = {
+    phase: 'intro', // intro | tutorial | idle | flying | waiting | bite | diving | reeling | landed
+    aim: null,
+    bobber: null,   // {x,y, depth}
+    line: null,
+    biteAt: 0,
+    fish: null,
+    hook: null,
+    fishes: [],
+    depth: 0,
+    dragging: false,
+    downAt: 0,
+    lastCatch: null,
+    startedAt: Date.now(),
+  };
+
+  function updateHUD() {
+    $('fishcount').textContent = `${save.total} ${save.total === 1 ? 'peixe' : 'peixes'}`;
+    $('hourTag').textContent = Mar.hourName();
+    $('clock').textContent = `${Mar.hourName()} · ${Mar.clockText()}`;
+    const d = clamp(G.phase === 'diving' ? 0.15 + G.depth * 0.85 : 0.5, 0.02, 0.98);
+    document.getElementById('depthDot').style.left = `${Math.round(d * 100)}%`;
+  }
+
+  function hint(text, urgent) {
+    const h = $('hint');
+    h.innerHTML = text;
+    h.classList.toggle('urgent', !!urgent);
+  }
+
+  /* ---------------- pescaria ---------------- */
+  function enterIdle() {
+    G.phase = 'idle';
+    G.fish = null;
+    G.bobber = null;
+    G.hook = null;
+    Mar.setHook(null);
+    Mar.dropLine(0.35);
+    hint('Arraste em direção ao mar e solte para lançar.');
+  }
+
+  function launch(x, y) {
+    const size = Mar.size;
+    const bx = size.boatX;
+    const startY = size.horizon + 26;
+    const dist = clamp((y - startY) / (size.h - startY), 0, 1);
+    // quanto mais longe, mais fundo (e mais longe do barco)
+    const depthZone = clamp(dist, 0, 1);
+    G.phase = 'flying';
+    G.bobber = { x, y, t: 0, from: { x: bx, y: startY }, to: { x, y }, depthZone };
+    G.fish = chooseFish(depthZone);
+    G.biteAt = rand(3.5, 9);
+
+    hint('…');
+    Som.splash(0.45);
+
+    const flight = 620;
+    const t0 = performance.now();
+    (function fly(now) {
+      const k = clamp((now - t0) / flight, 0, 1);
+      const e = 1 - Math.pow(1 - k, 2);
+      G.bobber.x = G.bobber.from.x + (G.bobber.to.x - G.bobber.from.x) * e;
+      G.bobber.y = G.bobber.from.y + (G.bobber.to.y - G.bobber.from.y) * e - Math.sin(k * Math.PI) * 34;
+      if (k < 1) requestAnimationFrame(fly);
+      else {
+        G.phase = 'waiting';
+        G.bobber.y = y;
+        G.bobber.hot = false;
+        G._waitStart = performance.now();
+        Som.splash(0.3);
+        Mar.ripple(x, y);
+        hint('Espere. A boia vai avisar.');
+      }
+      Mar.setBobber(G.bobber);
+    })(t0);
+  }
+
+  function chooseFish(depthZone) {
+    const hour = Mar.hourName();
+    const pool = SPECIES.filter(s => {
+      if (s.state === 'antigo' && hour !== 'noite' && hour !== 'madrugada') return false;
+      const [a, b] = s.depth;
+      return depthZone >= a - 0.12 && depthZone <= b + 0.12;
+    });
+    const weights = pool.map(s => STATE_WEIGHT[s.state] * (s.state === 'antigo' ? depthZone * 2.2 : 1));
+    let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) return pool[i]; }
+    return pool[pool.length - 1] || SPECIES[0];
+  }
+
+  function onBite() {
+    G.phase = 'bite';
+    G._biteAt = performance.now();
+    if (G.bobber) G.bobber.hot = true;
+    Mar.setBobber(G.bobber);
+    hint('Puxou o anzol. <b>Segure</b> para descer.', true);
+    Som.splash(0.65);
+    Mar.ripple(G.bobber.x, G.bobber.y);
+    Mar.feel(0.9);
+  }
+
+  function startDive() {
+    G.phase = 'diving';
+    G.downAt = performance.now();
+    G.depth = 0;
+    hint('Segure para descer… solte para subir.');
+    Som.splash(0.5);
+  }
+
+  /* ---------------- desenho do peixe e do caderno ---------------- */
+  function drawIcon(ctx, sp, w, h, t) {
+    const b = sp.body;
+    const cx = w * 0.42, cy = h * 0.5;
+    const L = w * 0.34, H = h * 0.34;
+    ctx.save();
+    ctx.fillStyle = sp.color;
+    // corpo
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, L, H * (0.5 + b.body * 0.6), 0, 0, Math.PI * 2);
+    ctx.fill();
+    // cauda
+    ctx.beginPath();
+    if (b.tail === 'fork') {
+      ctx.moveTo(cx - L, cy); ctx.lineTo(cx - L * 1.7, cy - H * 0.7); ctx.lineTo(cx - L * 1.5, cy); ctx.lineTo(cx - L * 1.7, cy + H * 0.7);
+    } else if (b.tail === 'round' || b.tail === 'fan') {
+      ctx.ellipse(cx - L * 1.25, cy, L * 0.35, H * (0.5 + b.fin * 0.5), 0, 0, Math.PI * 2);
+    } else {
+      ctx.moveTo(cx - L, cy); ctx.quadraticCurveTo(cx - L * 2.1, cy - H, cx - L * 2.4, cy + H * 0.2);
+      ctx.quadraticCurveTo(cx - L * 1.8, cy, cx - L, cy);
+    }
+    ctx.fill();
+    // nadadeira
+    if (b.fin > 0.3) {
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath();
+      ctx.ellipse(cx + L * 0.1, cy - H * 0.45, L * 0.42, H * b.fin * 0.5, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // olho
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath(); ctx.arc(cx + L * 0.62, cy - H * 0.12, Math.max(1, H * b.eye * 0.5), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(10,20,25,0.85)';
+    ctx.beginPath(); ctx.arc(cx + L * 0.65, cy - H * 0.12, Math.max(0.6, H * b.eye * 0.22), 0, Math.PI * 2); ctx.fill();
+    // brilho
+    if (sp.state === 'brilhante' || sp.state === 'antigo') {
+      ctx.globalAlpha = 0.5 + 0.3 * Math.sin((t || 0) / 400);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(cx, cy, L * 1.3, H * 1.1, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  function openNotebook() {
+    const list = $('note-list');
+    if (!save.caught.length) {
+      list.innerHTML = '<p class="empty">O caderno está em branco. Toda página começa com a primeira linha jogada ao mar.</p>';
+    } else {
+      list.innerHTML = save.caught.map(id => {
+        const sp = SPECIES.find(s => s.id === id) || { name: id, desc: '', color: '#bfe6e6', body: BODIES[0], state: 'comum' };
+        return `<div class="entry"><canvas class="thumb" data-id="${id}" width="108" height="68"></canvas>
+          <div><div class="nm">${sp.name}</div><div class="ds">${sp.desc}</div></div></div>`;
+      }).join('');
+      list.querySelectorAll('canvas.thumb').forEach(cv => {
+        const sp = SPECIES.find(s => s.id === cv.dataset.id);
+        if (!sp) return;
+        const c = cv.getContext('2d');
+        c.scale(2, 2);
+        drawIcon(c, sp, 54, 34, performance.now());
+      });
+    }
+    $('drawer').classList.add('on');
+    $('drawer').setAttribute('aria-hidden', 'false');
+    $('scrim').classList.add('on');
+  }
+  function closeNotebook() {
+    $('drawer').classList.remove('on');
+    $('drawer').setAttribute('aria-hidden', 'true');
+    $('scrim').classList.remove('on');
+  }
+
+  function showCatch(sp) {
+    const c = $('catch');
+    c.querySelector('b').innerHTML = `${sp.name}`;
+    c.querySelector('span').textContent = 'guardado no aquário do barco';
+    c.classList.add('on');
+    clearTimeout(showCatch._t);
+    showCatch._t = setTimeout(() => c.classList.remove('on'), 4200);
+  }
+
+  /* ---------------- o quadro da pescaria ---------------- */
+  function tick(now) {
+    const size = Mar.size;
+
+    if (G.phase === 'waiting') {
+      G.bobber.y = G.bobber.y + Math.sin(now / 420) * 0.02;
+      if (now - (G._waitStart || (G._waitStart = now)) > G.biteAt * 1000) onBite();
+    }
+    if (G.phase === 'bite') {
+      // a boia some: o peixe puxa para baixo
+      G.bobber.sub = (G.bobber.sub || 0) + 2.2;
+      if (now - G._biteAt > 9000 && !G.dragging) { // o jogador demorou; o peixe solta
+        G._biteAt = undefined;
+        hint('Ele soltou o anzol. Arraste para lançar de novo.');
+        G.phase = 'idle';
+        G.bobber = null;
+        Mar.setBobber(null);
+        Mar.dropLine(0.3);
+      }
+    }
+    if (G.phase === 'diving') {
+      const held = G.dragging;
+      Mar.setDive({ depth: G.depth, fish: G.depth > 0.45 ? G.fish : null, reel: 0 });
+      G.depth += (held ? 0.55 : -0.5) * (1 / 60);
+      G.depth = clamp(G.depth, 0, 1);
+      if (G.depth >= 0.985) {
+        // chegou ao fundo: vê o peixe
+        G.phase = 'reeling';
+        G.fishSeen = G.fish;
+        G.reelUp = 0;
+        hint('Puxe para cima. <b>Arraste</b> o peixe até o barco.');
+        Mar.feel(1.2);
+        Som.shimmer(0.7);
+      }
+    }
+    if (G.phase === 'reeling') {
+      if (G.dragging) G.reelUp = clamp((G.reelUp || 0) + 0.55 / 60, 0, 1);
+      Mar.setDive({ depth: 1, fish: G.fishSeen, reel: G.reelUp || 0 });
+      if ((G.reelUp || 0) >= 0.995) landFish();
+    }
+    if (G.phase === 'landed' || G.phase === 'idle') Mar.setDive(null);
+    if (G.phase === 'waiting' || G.phase === 'bite') Mar.setBobber(G.bobber);
+    updateHUD();
+    requestAnimationFrame(tick);
+  }
+
+  function landFish() {
+    const sp = G.fishSeen || G.fish;
+    G.phase = 'landed';
+    G.lastCatch = sp;
+    save.total += 1;
+    if (!save.caught.includes(sp.id)) save.caught.push(sp.id);
+    save.aquario.push(sp.id);
+    writeSave(save);
+    Som.splash(0.7); Som.creak(0.6);
+    Mar.feel(1.4);
+    showCatch(sp);
+    hint('Solte no convés. Ele vai nadar no aquário.');
+    Mar.setHook(null);
+    setTimeout(() => {
+      if (G.phase === 'landed') enterIdle();
+    }, 3600);
+  }
+
+  /* ---------------- entrada ---------------- */
+  function toGameCoords(e) {
+    const r = $('mar').getBoundingClientRect();
+    const p = e.touches ? e.touches[0] : e;
+    return { x: p.clientX - r.left, y: p.clientY - r.top };
+  }
+
+  function canLaunch() { return G.phase === 'idle'; }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (G.phase === 'intro' || G.phase === 'tutorial') return;
+    if (e.target && e.target.closest && e.target.closest('button, .drawer, .scroll')) return;
+    const p = toGameCoords(e);
+    G.dragging = true;
+    if (canLaunch()) {
+      G.dragStart = p;
+      hint('Solte…');
+    } else if (G.phase === 'bite') {
+      // segurar já começa a descer, sem precisar soltar antes
+      startDive();
+    }
+  });
+
+  document.addEventListener('pointermove', (e) => {
+    if (!G.dragging || !canLaunch()) return;
+    const p = toGameCoords(e);
+    // prévia do arco
+    G.aim = p;
+    hint(Math.abs(p.y - G.dragStart.y) > 30 ? 'Solte…' : 'Arraste em direção ao mar.');
+  });
+
+  document.addEventListener('pointerup', (e) => {
+    if (!G.dragging) return;
+    if (G.phase === 'diving' || G.phase === 'reeling') {
+      G.dragging = false;
+      hint(G.phase === 'diving' ? 'Solte para subir, segure para descer.' : 'Segure para puxar o peixe.');
+      return;
+    }
+    const p = toGameCoords(e);
+    G.dragging = false;
+    if (canLaunch()) {
+      const moved = Math.hypot(p.x - G.dragStart.x, p.y - G.dragStart.y);
+      if (moved > 40) launch(p.x, p.y);
+      else hint('Arraste em direção ao mar e solte para lançar.');
+    }
+    G.aim = null;
+  });
+
+  window.addEventListener('resize', () => { if (G.bobber) { /* mantém */ } });
+
+  /* ---------------- botões ---------------- */
+  $('btn-start').addEventListener('click', () => {
+    Som.unlock(); Som.start();
+    document.body.classList.add('played');
+    if (!save.seenTutorial) {
+      $('intro').classList.remove('on');
+      $('tutorial').classList.add('on');
+      save.seenTutorial = true;
+      writeSave(save);
+    } else {
+      $('intro').classList.remove('on');
+      enterIdle();
+    }
+  });
+  $('btn-tutorial-ok').addEventListener('click', () => {
+    $('tutorial').classList.remove('on');
+    enterIdle();
+  });
+  $('btn-resume').addEventListener('click', () => {
+    Som.unlock(); Som.start();
+    document.body.classList.add('played');
+    $('intro').classList.remove('on');
+    enterIdle();
+  });
+  $('btn-help').addEventListener('click', () => {
+    $('tutorial').classList.add('on');
+    $('intro').classList.remove('on');
+    $('tutorial').querySelector('#btn-tutorial-ok').textContent = 'Voltar ao mar';
+  });
+  $('btn-note').addEventListener('click', openNotebook);
+  $('btn-close-note').addEventListener('click', closeNotebook);
+  $('scrim').addEventListener('click', closeNotebook);
+  $('btn-sound').addEventListener('click', (e) => {
+    const next = !Som.on;
+    Som.setOn(next);
+    e.currentTarget.setAttribute('aria-pressed', String(next));
+    e.currentTarget.style.opacity = next ? '1' : '0.4';
+    if (next) Som.splash(0.3);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeNotebook();
+    if (e.key === 'n' || e.key === 'N') openNotebook();
+  });
+
+  /* ---------------- início ---------------- */
+  Mar.init({ startDay: save.day });
+  Mar.onClock = (day) => {
+    save.day = day;
+    updateHUD();
+    if (window.Som) Som.setWind(clamp(Math.sin((day - 0.25) * Math.PI * 2) * 0.5 + 0.5, 0, 1));
+  };
+
+  if (save.caught.length) {
+    $('btn-resume').classList.remove('hidden');
+    $('btn-resume').textContent = `Continuar (${save.total} peixes no caderno)`;
+  }
+
+  // salva de vez em quando
+  setInterval(() => { save.day = Mar.day; writeSave(save); }, 8000);
+
+  window.__Mare = { G, save, SPECIES, launch, landFish, enterIdle, Mar, startDive };
+  requestAnimationFrame(tick);
+})();

@@ -1,0 +1,91 @@
+# Maré — caderno de design (como o jogo é)
+Ondas de 6 perguntas. Cada resposta vira especificação de produção.
+
+## Onda 1 · água, câmera, pesca, personagem
+1. [ ] Visual da água
+2. [ ] Câmera
+3. [ ] Como o jogador sente a água
+4. [ ] Sistema de pesca
+5. [ ] Personagem
+6. [ ] Imersão: HUD e ambiente
+
+### Respostas da onda 1
+1. Água 3D: ondas volumétricas, espuma, luz do sol se espalhando.
+2. Câmera flutuante, sempre à deriva, nunca travada.
+3. Um botão: segura para afundar, solta para subir; leitura pela boia e pelo som.
+4. Personagem criado em 30 s (chapéu, cor da capa, nome); depois nunca muda.
+5. HUD mínimo: linha fina de texto que aparece quando algo muda e some em 4 s.
+6. Mundo espelha o jogador: hora real, estação, tempo parado.
+
+### Tensões a resolver no plano
+- Água 3D + câmera à deriva = custo alto; decidir fidelidade × alcance (notebook/mobile).
+- Câmera que nunca para × precisão de fisgar com um botão só.
+
+### Onda 2 · decisões diretas do autor
+- Ciclo próprio do jogo: **20 minutos** para um dia inteiro, transições sempre suaves.
+- O jogo tem suas horas (não usa a hora real do computador).
+
+### Correção do autor (importante)
+- **Não existe música nem notas no jogo.** Áudio = natureza: mar, vento, madeira, respingos.
+- Ciclo de 20 min contínuo, sem marcos/etapas; relógio discreto (momento + hora) no topo.
+- A hora muda luz, vento, clareza/profundidade da água e os peixes.
+- Ao fechar a aba, o mundo continua; ao voltar, o dia amanheceu/anoiteceu sem você.
+- Evento raro: algo enorme cruza o horizonte no pôr do sol.
+
+### Respostas da onda 3
+13. Lançar: arrastar e soltar, mirando onde cai. Distância = tipo de água.
+14. Mordida: a boia desaparece de uma vez (peixe puxa para o fundo).
+15. Segurar: desce e vira risco — mais fundo = mais raro, mais escuro, mais difícil voltar.
+16. Peixe decide: dá uma volta na isca e às vezes vai embora sem explicação.
+17. Subida: dura o tempo que o peixe quiser (3 s a 40 s).
+18. Depois: vai para um aquário no barco (progresso visível).
+
+### Implicação
+- O jogo tem risco (profundidade) + recusa (peixe) → precisa de um recurso de risco claro.
+- Aquário no barco = a coleção é o barco, não um menu.
+
+### Respostas da onda 4
+19. Risco ao descer: o barco pode se danificar; conserto custa peixes.
+20. Uso do pescado: troca com pessoas no cais (de madrugada) por iscas e objetos raros.
+21. Escopo de peixes: ~40 peixes, variações sobre ~10 arquétipos.
+22. Raridade: nenhuma etiqueta — o jogador percebe pela reação da água.
+23. Objetivos: missões escritas à mão no cais, aceitas por escolha.
+24. Progresso: caderno de bordo (peixes, horas, lugares).
+
+### Novas perguntas que nascem daqui
+- Conserto do barco: como se paga sem virar economia de números?
+- Cais e NPCs: quem são, quantos, com que frequência.
+- Missões: quantas, que tipo, com que tom.
+- 40 peixes por variação: risco de "preenchimento" — como evitar.
+
+### Decisão do autor: personagem
+- **A pescadora é uma capivara** (chapéu de palha, olho fechado, sentada de perfil).
+- Personagens do mundo são **animais** (não humanos).
+- Implementado na cena: capivara desenhada em canvas, com sol/lua em arcos opostos.
+
+### Perguntas abertas: quem são os animais do cais, e como o barco se conserta
+
+### Respostas da onda 5
+25. Conserto: um castor remenda o barco mastigando madeira; você leva troncos da maré. Remendos ficam visíveis.
+26. Cais: 4 bichos fixos, um por hora — castor (manhã), garça (tarde), sapo (noite), tartaruga (primeira luz).
+27. Fala: língua inventada + legenda pequena.
+28. Missões: 3 tipos — trazer o que caiu na água, ficar até o sol sumir, levar recado ao outro lado.
+29. Barco: barquinho de vela remendada e lanterna na proa (o atual).
+30. Lenda: uma baleia antiga, com marcas de barcos na pele — e não é peixe.
+
+### Respostas da onda 6
+31. Fundo do mar: a capivara não entra; a câmera desce sozinha, como um olho.
+32. Emoção: pela orelha que se mexe primeiro e o chapéu que escorrega.
+33. Fim de sessão: sempre dá para virar o barco e voltar, sem confirmar nada.
+34. Horizonte: um farol apagado, muito longe, que nunca chega mais perto.
+35. Casa: uma cabana na margem com lampião e caderno em cima da mesa.
+36. Tutorial: um pergaminho ilustrado de mapa de pesca, uma vez só.
+
+### Implementado na cena agora
+- Farol apagado no horizonte (com ilhota, torre, telhado, vidro sem luz, reflexo trêmulo).
+- Orelhas da capivara reagem (nibble/emoção); `Mar.feel(k)`.
+- Sol e lua em arcos opostos; água clara/escura pela hora.
+
+### Correção definitiva do autor
+- **O jogo NÃO tem perguntas.** As 200 perguntas são a conversa de design (o briefing).
+- Construir a pescaria real: lançar, esperar, mordida, descer, pegar, soltar no aquário.

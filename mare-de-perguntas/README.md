@@ -1,41 +1,56 @@
-# Maré de Perguntas
+# Maré
 
-Um jogo de pesca contemplativo. Nenhuma pontuação, nenhum cronômetro:
-apenas um barco, um mar noturno e 200 perguntas para responder devagar.
+Um jogo de pesca contemplativo: **uma capivara**, um barco e um mar que tem
+horas próprias — um dia inteiro passa a cada **20 minutos**, sempre em
+transição suave, sem etapas.
 
-Cada resposta faz um peixinho de luz cruzar a água. O humor do mar
-(cor do céu, acorde da ambiência) acompanha o tema da pergunta —
-memória aquece tudo em dourado, silêncio escurece para o azul profundo.
+Não há perguntas no jogo. Ele é feito só de gestos: lançar, esperar, descer,
+pegar e soltar.
 
 ## Como abrir
 
-É estático, sem build e sem dependências:
+Estático, sem build e sem dependências:
 
 ```bash
 python3 -m http.server 8000
 # http://localhost:8000/mare-de-perguntas/
 ```
 
+## Como se joga
+
+| gesto | o que faz |
+| --- | --- |
+| arrastar e soltar | lança a linha; mais longe = água mais funda |
+| esperar | a boia afunda em dois toques quando o peixe chega |
+| segurar | desce até o fundo (e acende a água) |
+| segurar de novo | puxa o peixe até o barco |
+| `N` / botão de livro | abre o caderno de bordo com tudo o que já viu |
+
+## O que já está construído
+
+- **O mar com horas próprias.** Arco de sol e lua em oposição, oito climas
+  atravessados em degradê contínuo, luz que muda a clareza e a profundidade
+  da água, vento que muda de intensidade com a hora.
+- **A capivara.** Desenhada em canvas: de perfil, chapéu de palha, olho
+  fechado, orelhas que reagem antes dela.
+- **O farol apagado.** Sempre no mesmo ponto do horizonte, sempre longe,
+  com o vidro ainda morno e o reflexo trêmulo na água.
+- **Pesca completa.** Lançamento com arco, espera, mordida, descida até o
+  fundo com feixes de luz e bolhas, peixe trazido à superfície, mordida que
+  pode soltar se você demorar demais.
+- **40 peixes.** Dez corpos × quatro estados de vida (comum, brilhante,
+  enorme, antigo) — cada um com nome próprio e uma frase de caderno.
+- **Caderno de bordo** com desenho de cada peixe, progresso salvo em
+  `localStorage` e o dia do jogo retomado de onde parou.
+- **Áudio só de natureza.** Mar, vento, respingos e a madeira do barco.
+  Nenhuma música, nenhuma nota.
+- **Tutorial** em pergaminho, uma vez só, com quatro desenhos.
+
 ## Arquivos
 
 | arquivo | o que faz |
 | --- | --- |
-| `index.html` | a página, o fluxo das telas, o áudio e o cartão das perguntas |
-| `perguntas.js` | as 200 perguntas (tema + 2 ou 3 respostas cada) |
-| `cena.js` | o mar em canvas 2D: céu, lua, reflexos, ondas, barco e peixes |
-
-## Detalhes
-
-- **Sem resposta errada.** Toda opção leva adiante; o jogo não julga.
-- **Devagar por desenho.** Entre a escolha e a próxima pergunta há uma pausa
-  longa o bastante para a água responder.
-- **Retoma sozinho.** O progresso fica no `localStorage`; ao voltar, aparece
-  "Continuar da pergunta N".
-- **Caderno.** O botão de livro abre a lista de todas as escolhas feitas.
-- **Som opcional.** Ondas filtradas + um acorde que muda com o mar; o botão
-  de alto-falante silencia tudo. Nada toca antes de você tocar em "Soltar o barco".
-- **Teclado.** <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> escolhem, <kbd>N</kbd> abre o caderno,
-  <kbd>Esc</kbd> fecha.
-
-Para trocar ou acrescentar perguntas, basta editar `perguntas.js` — a última
-entrada do arquivo é sempre a pergunta de encerramento.
+| `index.html` | telas, painel, caderno e o pergaminho do tutorial |
+| `cena.js` | o mar em canvas: céu, sol, lua, água, barco, capivara, farol, peixes |
+| `jogo.js` | a pescaria: gestos, espécies, sorteio por profundidade e hora, save |
+| `sessao/caderno.md` | o caderno do design, com todas as decisões tomadas |

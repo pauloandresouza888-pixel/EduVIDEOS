@@ -1,7 +1,10 @@
 /* =========================================================
    Maré de Perguntas — cena
-   Um mar noturno pintado em canvas 2D, em camadas.
-   Sem imagens, sem bibliotecas: só tinta, luz e tempo.
+   Um mar que tem horas próprias: um dia inteiro em 20 minutos,
+   dividido em 8 momentos, sempre em transição suave.
+
+   Momentos: noite fechada → primeira luz → manhã → meio-dia
+             → tarde dourada → pôr do sol → crepúsculo → noite
    ========================================================= */
 (() => {
   const canvas = document.getElementById('mar');
@@ -12,60 +15,130 @@
   const W = () => VW;
   const H = () => VH;
 
-  /* ---------- estado ---------- */
+  /* ---------- o relógio do mar ---------- */
+  const DAY_MS = 20 * 60 * 1000; // um dia inteiro a cada 20 minutos
+
+  // O dia não tem marcos: é um arco contínuo do escuro ao escuro.
+  // Quatro climas-âncora, atravessados sem nenhum degrau visível.
+  const ANCHORS = [
+    { // noite
+      sky: [[3, 8, 15], [6, 16, 28], [12, 28, 42]],
+      sea: [[3, 10, 16], [7, 20, 30], [2, 8, 12]],
+      ink: [180, 210, 224], glow: [150, 190, 230], glowA: 0.24,
+      sun: [220, 232, 250], sunA: 0.28, sunR: 0.026,
+      stars: 1, mist: 0.32,
+    },
+    { // primeira luz / manhã
+      sky: [[30, 62, 96], [96, 140, 166], [176, 202, 208]],
+      sea: [[24, 58, 76], [42, 92, 108], [16, 44, 58]],
+      ink: [236, 244, 244], glow: [226, 238, 244], glowA: 0.30,
+      sun: [255, 244, 224], sunA: 0.30, sunR: 0.028,
+      stars: 0, mist: 0.58,
+    },
+    { // tarde dourada
+      sky: [[48, 92, 134], [130, 148, 152], [232, 190, 146]],
+      sea: [[28, 66, 82], [56, 96, 102], [20, 46, 56]],
+      ink: [255, 240, 214], glow: [255, 206, 150], glowA: 0.40,
+      sun: [255, 220, 168], sunA: 0.38, sunR: 0.032,
+      stars: 0, mist: 0.50,
+    },
+    { // pôr do sol / crepúsculo
+      sky: [[26, 30, 58], [104, 68, 92], [226, 130, 98]],
+      sea: [[22, 30, 44], [48, 42, 54], [16, 22, 32]],
+      ink: [255, 214, 178], glow: [255, 156, 114], glowA: 0.46,
+      sun: [255, 176, 126], sunA: 0.50, sunR: 0.034,
+      stars: 0.12, mist: 0.40,
+    },
+  ];
+
+  // cruza os âncoras sem emenda: noite→manhã→tarde→sol→noite
+  function climate() {
+    const d = state.day;
+    // dia 0 = meia-noite; 0.25 = 6h; 0.5 = meio-dia; 0.75 = 18h
+    const stops = [0, 0.30, 0.56, 0.76, 1];
+    const keys = [0, 1, 2, 3, 0];
+    let seg = 0;
+    for (let i = 0; i < stops.length - 1; i++) if (d >= stops[i] && d <= stops[i + 1]) { seg = i; break; }
+    const k = smooth((d - stops[seg]) / (stops[seg + 1] - stops[seg]));
+    const a = ANCHORS[keys[seg]], b = ANCHORS[keys[seg + 1]];
+    const L = (x, y) => lerp(x, y, k);
+    return {
+      sky: [mix(a.sky[0], b.sky[0], k), mix(a.sky[1], b.sky[1], k), mix(a.sky[2], b.sky[2], k)],
+      sea: [mix(a.sea[0], b.sea[0], k), mix(a.sea[1], b.sea[1], k), mix(a.sea[2], b.sea[2], k)],
+      ink: mix(a.ink, b.ink, k),
+      glow: mix(a.glow, b.glow, k),
+      glowA: L(a.glowA, b.glowA),
+      sun: mix(a.sun, b.sun, k),
+      sunA: L(a.sunA, b.sunA),
+      sunR: L(a.sunR, b.sunR),
+      stars: L(a.stars, b.stars),
+      mist: L(a.mist, b.mist),
+    };
+  }
+
   const state = {
+    day: 0,               // 0..1 dentro do dia
+    daySpeed: 1,          // multiplicador (para testes)
     t: 0,
-    mood: 'calmo',
-    moodMix: { calmo: 1, cheio: 0, dourado: 0, profundo: 0 },
     boatX: 0.5, boatTarget: 0.5,
     lineDown: 0.35,
     nibble: 0,
-    lights: [],
-    fish: [],
-    stars: [],
-    petals: [],
-    ripples: [],
-    moonX: 0.73, moonY: 0.19,
-    last: 0,
-  };
-
-  const moods = {
-    calmo:    { top: [8, 21, 34],  mid: [18, 47, 64],  low: [9, 27, 38],   ink: [214, 240, 240], accent: '#bfe6e6' },
-    cheio:    { top: [9, 20, 50],  mid: [26, 52, 92],  low: [11, 24, 46],  ink: [198, 220, 255], accent: '#a9c4f5' },
-    dourado:  { top: [28, 24, 46], mid: [98, 62, 66],  low: [38, 32, 40],  ink: [255, 214, 178], accent: '#f4cf9f' },
-    profundo: { top: [4, 13, 20],  mid: [9, 31, 35],   low: [3, 12, 16],   ink: [152, 210, 196], accent: '#8fcbc0' },
+    lights: [], fish: [], stars: [], petals: [], ripples: [],
+    last: 0, hiddenAt: 0, ear: 0,
+    bobber: null, dive: null,
   };
 
   const lerp = (a, b, k) => a + (b - a) * k;
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  // ruído suave e barato: ondas que não parecem senoides
   const noise = (x) => Math.sin(x) * 0.5 + Math.sin(x * 2.13 + 1.7) * 0.28 + Math.sin(x * 4.31 + 4.1) * 0.12;
-
-  function mixPalette() {
-    const m = state.moodMix;
-    const keys = Object.keys(moods);
-    const out = { top: [0,0,0], mid: [0,0,0], low: [0,0,0], ink: [0,0,0], accent: '#bfe6e6' };
-    let total = 0;
-    keys.forEach(k => total += m[k]);
-    keys.forEach(k => {
-      const w = m[k] / (total || 1);
-      ['top','mid','low','ink'].forEach(c => {
-        for (let i = 0; i < 3; i++) out[c][i] += moods[k][c][i] * w;
-      });
-    });
-    const main = keys.reduce((a, b) => (m[a] >= m[b] ? a : b));
-    out.accent = moods[main].accent;
-    return out;
-  }
-  const rgb = (c, a = 1) => `rgba(${c.map(v => Math.round(v)).join(',')},${a})`;
   const mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
-  function hexToRgb(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const rgb = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
+  const smooth = (k) => k * k * (3 - 2 * k);
+
+  // posição do sol/lua: arco baixo de leste a oeste ao longo do dia
+  // sol nasce às 6h, se põe às 18h; a lua faz o mesmo arco, meio dia defasada
+  function arcAt(offset) {
+    const ang = (state.day - 0.25 + offset) * Math.PI * 2;
+    return {
+      x: 0.5 + Math.cos(ang) * 0.42,
+      y: 0.42 - Math.sin(ang) * 0.30,   // negativo = acima do horizonte
+      up: Math.sin(ang) > -0.02,
+    };
+  }
+  const sunPos = () => arcAt(0);
+  const moonPos = () => arcAt(0.5);
+
+  // quem está iluminando agora (para o reflexo na água)
+  function lightBody() {
+    const s = sunPos(), m = moonPos();
+    return s.y < 0.46 ? { p: s, isSun: true } : { p: m, isSun: false };
   }
 
-  /* ---------- setup ---------- */
+  // o vento muda de intensidade com a hora: manso de manhã, mais solto à tarde
+  function windAt() {
+    const d = state.day;
+    const day = Math.sin((d - 0.25) * Math.PI * 2) * 0.5 + 0.5; // 0 noite, 1 meio-dia
+    return 0.55 + day * 0.75;
+  }
+
+  // a água é mais clara e rasa perto do meio-dia, mais funda e escura à noite
+  function waterMood() {
+    const day = Math.sin((state.day - 0.25) * Math.PI * 2) * 0.5 + 0.5;
+    return { clarity: 0.35 + day * 0.65, depth: 1 - day * 0.35 };
+  }
+
+  function buildStars() {
+    state.stars = [];
+    const n = Math.round(clamp((VW * VH) / 11000, 60, 260));
+    for (let i = 0; i < n; i++) {
+      state.stars.push({
+        x: Math.random(), y: Math.pow(Math.random(), 0.8) * 0.44,
+        r: rand(0.35, 1.5), p: rand(0, Math.PI * 2), s: rand(0.15, 0.7),
+      });
+    }
+  }
+
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     VW = window.innerWidth;
@@ -76,113 +149,175 @@
     canvas.style.height = VH + 'px';
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     horizon = Math.round(VH * 0.47);
-    state.moonX = VW > 900 ? 0.74 : 0.7;
     buildStars();
   }
 
-  function buildStars() {
-    state.stars = [];
-    const n = Math.round(clamp((VW * VH) / 11000, 60, 260));
-    for (let i = 0; i < n; i++) {
-      const y = Math.pow(Math.random(), 0.75) * 0.4;
-      state.stars.push({
-        x: Math.random(), y, r: rand(0.35, 1.45),
-        p: rand(0, Math.PI * 2), s: rand(0.15, 0.7),
-      });
-    }
-  }
-
   /* ---------- céu ---------- */
-  function drawSky(p) {
+  function drawSky(c) {
     const g = ctx.createLinearGradient(0, 0, 0, horizon);
-    g.addColorStop(0, rgb(p.top));
-    g.addColorStop(0.55, rgb(mix(p.top, p.mid, 0.55)));
-    g.addColorStop(0.86, rgb(mix(p.mid, p.ink, 0.10)));
-    g.addColorStop(1, rgb(mix(p.mid, p.ink, 0.20)));
+    g.addColorStop(0, rgb(c.sky[0]));
+    g.addColorStop(0.55, rgb(c.sky[1]));
+    g.addColorStop(0.88, rgb(c.sky[2]));
+    g.addColorStop(1, rgb(mix(c.sky[2], c.ink, 0.18)));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W(), horizon + 1);
 
-    // estrelas
-    state.stars.forEach(s => {
-      const tw = 0.4 + 0.6 * Math.sin(state.t * s.s + s.p);
-      ctx.globalAlpha = clamp(tw, 0, 1) * 0.8;
-      ctx.fillStyle = rgb(p.ink, 0.95);
-      ctx.beginPath();
-      ctx.arc(s.x * W(), s.y * H(), s.r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
+    // estrelas, que aparecem e somem com o dia
+    if (c.stars > 0.01) {
+      state.stars.forEach(s => {
+        const tw = 0.4 + 0.6 * Math.sin(state.t * s.s + s.p);
+        ctx.globalAlpha = clamp(tw, 0, 1) * 0.85 * c.stars;
+        ctx.fillStyle = rgb(c.ink, 0.95);
+        ctx.beginPath();
+        ctx.arc(s.x * W(), s.y * H(), s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
 
-    drawMoon(p);
+    drawSun(c);
 
-    // bandas de névoa bem finas, para dar profundidade ao céu
+    // bandas de névoa
     for (let i = 0; i < 3; i++) {
-      const y = horizon * (0.58 + i * 0.14);
+      const y = horizon * (0.56 + i * 0.15);
       const h = horizon * (0.1 + i * 0.05);
       const ng = ctx.createLinearGradient(0, y - h, 0, y + h);
-      ng.addColorStop(0, rgb(p.ink, 0));
-      ng.addColorStop(0.5, rgb(p.ink, 0.028 - i * 0.006));
-      ng.addColorStop(1, rgb(p.ink, 0));
+      ng.addColorStop(0, rgb(c.ink, 0));
+      ng.addColorStop(0.5, rgb(c.ink, (0.03 - i * 0.006) * c.mist * 1.6));
+      ng.addColorStop(1, rgb(c.ink, 0));
       ctx.fillStyle = ng;
       ctx.fillRect(0, y - h, W(), h * 2);
     }
 
-    // névoa do horizonte
-    const hz = ctx.createLinearGradient(0, horizon - H() * 0.14, 0, horizon + 2);
-    hz.addColorStop(0, rgb(mix(p.mid, p.ink, 0.2), 0));
-    hz.addColorStop(1, rgb(mix(p.mid, p.ink, 0.2), 0.28));
+    drawLighthouse(c);
+
+    // névoa do horizonte: é ela que costura céu e mar
+    const hz = ctx.createLinearGradient(0, horizon - H() * 0.16, 0, horizon + 2);
+    hz.addColorStop(0, rgb(c.ink, 0));
+    hz.addColorStop(1, rgb(mix(c.sky[2], c.ink, 0.35), 0.30 * c.mist));
     ctx.fillStyle = hz;
-    ctx.fillRect(0, horizon - H() * 0.14, W(), H() * 0.14 + 2);
+    ctx.fillRect(0, horizon - H() * 0.16, W(), H() * 0.16 + 2);
   }
 
-  function drawMoon(p) {
-    const r = Math.min(W(), H()) * 0.027;
-    const mx = state.moonX * W();
-    const my = state.moonY * H();
+  function drawSun(c) {
+    const sun = sunPos();
+    const moon = moonPos();
+    const low = (p) => clamp(1 - Math.abs(p.y - 0.42) * 3.2, 0, 1);
 
-    // halo largo
-    const halo = ctx.createRadialGradient(mx, my, r * 0.6, mx, my, r * 9);
-    halo.addColorStop(0, rgb(p.ink, 0.16));
-    halo.addColorStop(0.28, rgb(p.ink, 0.06));
-    halo.addColorStop(1, rgb(p.ink, 0));
-    ctx.fillStyle = halo;
-    ctx.fillRect(mx - r * 9, my - r * 9, r * 18, r * 18);
+    // sol
+    if (sun.y < 0.50) {
+      const r = Math.min(W(), H()) * c.sunR * (1 + low(sun) * 0.55);
+      const sx = sun.x * W(), sy = sun.y * H();
+      const haloR = Math.min(W(), H()) * 0.30;
+      const halo = ctx.createRadialGradient(sx, sy, r * 0.5, sx, sy, haloR);
+      halo.addColorStop(0, rgb(c.sun, c.sunA * 0.55));
+      halo.addColorStop(0.25, rgb(c.sun, c.sunA * 0.18));
+      halo.addColorStop(1, rgb(c.sun, 0));
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, W(), horizon);
+      const disc = ctx.createRadialGradient(sx, sy, r * 0.15, sx, sy, r);
+      disc.addColorStop(0, rgb(c.sun, 1));
+      disc.addColorStop(0.8, rgb(c.sun, 0.92));
+      disc.addColorStop(1, rgb(c.sun, 0));
+      ctx.fillStyle = disc;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r * 1.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // disco, com borda esfumada
-    const disc = ctx.createRadialGradient(mx, my, r * 0.2, mx, my, r);
-    disc.addColorStop(0, rgb(p.ink, 1));
-    disc.addColorStop(0.82, rgb(p.ink, 0.92));
-    disc.addColorStop(1, rgb(p.ink, 0));
-    ctx.fillStyle = disc;
+    // lua: disco frio, com halo curto e manchas
+    if (moon.y < 0.50 && c.stars > 0.25) {
+      const r = Math.min(W(), H()) * 0.026;
+      const mx = moon.x * W(), my = moon.y * H();
+      const haloR = Math.min(W(), H()) * 0.16;
+      const halo = ctx.createRadialGradient(mx, my, r * 0.6, mx, my, haloR);
+      halo.addColorStop(0, `rgba(220,232,246,${0.20 * c.stars})`);
+      halo.addColorStop(0.4, `rgba(200,218,240,${0.07 * c.stars})`);
+      halo.addColorStop(1, 'rgba(200,218,240,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(mx - haloR, my - haloR, haloR * 2, haloR * 2);
+      const disc = ctx.createRadialGradient(mx, my, r * 0.2, mx, my, r);
+      disc.addColorStop(0, `rgba(245,248,252,${0.95 * c.stars})`);
+      disc.addColorStop(0.85, `rgba(232,240,250,${0.85 * c.stars})`);
+      disc.addColorStop(1, `rgba(232,240,250,0)`);
+      ctx.fillStyle = disc;
+      ctx.beginPath();
+      ctx.arc(mx, my, r * 1.04, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(160,180,205,${0.20 * c.stars})`;
+      [[-0.34,-0.2,0.26],[0.22,0.15,0.19],[-0.05,0.4,0.14]].forEach(([dx,dy,sr]) => {
+        ctx.beginPath();
+        ctx.arc(mx + dx * r, my + dy * r, sr * r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+  }
+
+  // um farol apagado, sempre na mesma direção, sempre distante
+  function drawLighthouse(c) {
+    const x = W() * 0.19;
+    const base = horizon + 2;
+    const h = Math.min(W(), H()) * 0.075;
+    const wdt = h * 0.16;
+    const fog = clamp(c.mist * 0.85, 0.15, 0.85);
+    const tone = mix(mix(c.sky[2], c.ink, 0.25), c.sky[1], 0.35);
+
+    ctx.save();
+    ctx.globalAlpha = 0.55 * (1 - fog * 0.45);
+    ctx.fillStyle = rgb(tone, 0.85);
+    // ilhota
     ctx.beginPath();
-    ctx.arc(mx, my, r * 1.04, 0, Math.PI * 2);
+    ctx.ellipse(x, base, wdt * 3.1, h * 0.075, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // torre, afinando para cima
+    ctx.beginPath();
+    ctx.moveTo(x - wdt * 0.9, base);
+    ctx.lineTo(x - wdt * 0.5, base - h);
+    ctx.lineTo(x + wdt * 0.5, base - h);
+    ctx.lineTo(x + wdt * 0.9, base);
+    ctx.closePath();
+    ctx.fill();
+    // casa do lampião
+    ctx.fillRect(x - wdt * 0.62, base - h - h * 0.16, wdt * 1.24, h * 0.16);
+    // telhado
+    ctx.beginPath();
+    ctx.moveTo(x - wdt * 0.75, base - h - h * 0.16);
+    ctx.lineTo(x, base - h - h * 0.34);
+    ctx.lineTo(x + wdt * 0.75, base - h - h * 0.16);
+    ctx.closePath();
     ctx.fill();
 
-    // manchas lunares
-    ctx.fillStyle = rgb(mix(p.ink, p.mid, 0.35), 0.22);
-    [[-0.34, -0.2, 0.28], [0.22, 0.15, 0.21], [-0.05, 0.42, 0.16], [0.3, -0.4, 0.13]].forEach(([dx, dy, sr]) => {
-      ctx.beginPath();
-      ctx.arc(mx + dx * r, my + dy * r, sr * r, 0, Math.PI * 2);
-      ctx.fill();
-    });
+    // o vidro do farol: apagado, mas com um resto de brilho
+    ctx.globalAlpha = 0.30 * (1 - fog * 0.4);
+    ctx.fillStyle = rgb(mix(c.ink, [255, 226, 170], 0.55));
+    ctx.fillRect(x - wdt * 0.22, base - h - h * 0.12, wdt * 0.44, h * 0.09);
+
+    // reflexo trêmulo do farol na água
+    ctx.globalAlpha = 0.12 * (1 - fog * 0.5);
+    for (let i = 0; i < 6; i++) {
+      const yy = base + 4 + i * h * 0.11;
+      const ww = wdt * (1.5 + i * 0.5) * (0.6 + 0.4 * Math.sin(state.t * 1.1 + i));
+      ctx.fillRect(x - ww / 2, yy, ww, 1);
+    }
+    ctx.restore();
   }
 
   /* ---------- água ---------- */
-  function drawWater(p) {
+  function drawWater(c) {
     const w = W(), h = H(), depth = h - horizon;
+    const depthInfo = waterMood();
 
-    // corpo da água: claro no horizonte, escuro perto de nós
     const g = ctx.createLinearGradient(0, horizon, 0, h);
-    g.addColorStop(0, rgb(mix(p.mid, p.ink, 0.30)));
-    g.addColorStop(0.09, rgb(p.mid));
-    g.addColorStop(0.42, rgb(p.low));
-    g.addColorStop(1, rgb(mix(p.top, [0, 0, 0], 0.25)));
+    g.addColorStop(0, rgb(mix(c.sea[1], c.ink, 0.30)));
+    g.addColorStop(0.09, rgb(c.sea[1]));
+    g.addColorStop(0.42, rgb(mix(c.sea[0], c.ink, 0.10 * depthInfo.clarity)));
+    g.addColorStop(1, rgb(mix(c.sea[2], [0, 0, 0], 0.22 + depthInfo.depth * 0.16)));
     ctx.fillStyle = g;
     ctx.fillRect(0, horizon, w, depth);
 
-    drawReflections(p);
+    drawReflections(c);
 
-    // cristas em perspectiva: pequenas e densas longe, largas e raras perto
+    // cristas
     const crests = 64;
     for (let i = 0; i < crests; i++) {
       const k = i / crests;
@@ -190,12 +325,11 @@
       const y = horizon + persp * depth * 0.97 + 4 + rand(-1, 1) * lerp(0.4, 7, persp);
       const len = lerp(12, 150, persp) * rand(0.3, 1.05);
       const thick = lerp(0.45, 1.7, persp);
-      const drift = (state.t * lerp(3, 14, persp) + i * 173) % (w + len) - len;
+      const drift = (state.t * lerp(3, 14, persp) * windAt() + i * 173) % (w + len) - len;
       const bob = Math.sin(state.t * lerp(0.5, 1.1, persp) + i * 1.9) * lerp(0.4, 2.6, persp);
       const a = lerp(0.09, 0.22, persp) * (0.35 + 0.65 * Math.sin(i * 2.7 + state.t * 0.6));
-
-      ctx.globalAlpha = Math.max(0, a);
-      ctx.strokeStyle = rgb(p.ink);
+      ctx.globalAlpha = clamp(a, 0, 1);
+      ctx.strokeStyle = rgb(c.ink);
       ctx.lineWidth = thick;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -205,70 +339,79 @@
     }
     ctx.globalAlpha = 1;
 
-    // brilho rente ao horizonte, escondendo a emenda
-    const edge = ctx.createLinearGradient(0, horizon - 2, 0, horizon + depth * 0.09);
-    edge.addColorStop(0, rgb(mix(p.mid, p.ink, 0.45), 0.18));
-    edge.addColorStop(0.3, rgb(mix(p.mid, p.ink, 0.3), 0.09));
-    edge.addColorStop(1, rgb(p.ink, 0));
-    ctx.fillStyle = edge;
-    ctx.fillRect(0, horizon - 2, w, depth * 0.09);
-
-    // ondulação larga: faixas horizontais com borda esfumada
+    // ondulação larga
     for (let i = 0; i < 6; i++) {
       const k = (i + 1) / 6;
       const y = horizon + Math.pow(k, 1.35) * depth * 0.9;
       const hgt = lerp(10, 46, k);
       const gg = ctx.createLinearGradient(0, y - hgt, 0, y + hgt);
-      const tint = i % 2 ? rgb(p.ink) : 'rgba(0,0,0,1)';
-      gg.addColorStop(0, i % 2 ? rgb(p.ink, 0) : 'rgba(0,0,0,0)');
-      gg.addColorStop(0.5, i % 2 ? rgb(p.ink, 0.035 * k) : `rgba(0,0,0,${0.10 * k})`);
-      gg.addColorStop(1, i % 2 ? rgb(p.ink, 0) : 'rgba(0,0,0,0)');
+      gg.addColorStop(0, i % 2 ? rgb(c.ink, 0) : 'rgba(0,0,0,0)');
+      gg.addColorStop(0.5, i % 2 ? rgb(c.ink, 0.035 * k) : `rgba(0,0,0,${0.10 * k})`);
+      gg.addColorStop(1, i % 2 ? rgb(c.ink, 0) : 'rgba(0,0,0,0)');
       ctx.fillStyle = gg;
       ctx.fillRect(0, y - hgt, w, hgt * 2);
     }
+
+    // quando o sol se aproxima do horizonte, uma linha de fogo se acende nele
+    const sunset = Math.max(0, 1 - Math.abs(((state.day - 0.76) + 1) % 1) * 9);
+    if (sunset > 0.02) {
+      const sy = horizon - 2;
+      const warm = mix([255, 226, 180], [255, 138, 96], sunset);
+      const sg = ctx.createLinearGradient(0, sy - 26, 0, sy + 8);
+      sg.addColorStop(0, rgb(warm, 0));
+      sg.addColorStop(0.55, rgb(warm, 0.16 * sunset));
+      sg.addColorStop(1, rgb(warm, 0));
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, sy - 26, w, 34);
+      // fio duro no meio, que só o pôr do sol tem
+      ctx.globalAlpha = 0.30 * sunset;
+      ctx.fillStyle = rgb(warm);
+      ctx.fillRect(0, sy - 0.5, w, 1.1);
+      ctx.globalAlpha = 1;
+    }
+
+    // horizonte costurado
+    const edge = ctx.createLinearGradient(0, horizon - 2, 0, horizon + depth * 0.09);
+    edge.addColorStop(0, rgb(mix(c.sea[1], c.ink, 0.45), 0.18 * (0.5 + c.mist)));
+    edge.addColorStop(0.3, rgb(mix(c.sea[1], c.ink, 0.3), 0.09 * (0.5 + c.mist)));
+    edge.addColorStop(1, rgb(c.ink, 0));
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, horizon - 2, w, depth * 0.09);
   }
 
-  function drawReflections(p) {
+  function drawReflections(c) {
     const w = W(), h = H(), depth = h - horizon;
-    const mx = state.moonX * w;
+    const body = lightBody();
+    const mx = body.p.x * w;
 
-    // coluna de luz da lua: lascas irregulares, que se alargam perto de nós
-    const shards = 26;
-    for (let i = 0; i < shards; i++) {
-      const k = Math.pow((i + Math.random() * 0.8) / shards, 1.25);
+    // coluna de luz do sol/lua na água
+    for (let i = 0; i < 26; i++) {
+      const k = Math.pow((i + Math.random() * 0.8) / 26, 1.25);
       const y = horizon + 3 + k * depth * 0.82 + rand(-2, 2);
       const spread = lerp(0.010, 0.155, k) * w;
       const shimmer = 0.5 + 0.5 * Math.sin(state.t * (0.7 + k) + i * 2.3);
       const wobble = Math.sin(state.t * 0.45 + i * 0.9) * spread * (0.2 + k * 0.5);
-      const alpha = (0.05 + shimmer * 0.16) * (1 - k * 0.55) * (0.55 + Math.random() * 0.45);
+      const base = body.isSun ? c.glowA * 2.2 : (0.22 * c.stars);
+      const alpha = (0.05 + shimmer * 0.16) * (1 - k * 0.55) * base * (0.55 + Math.random() * 0.45);
       ctx.globalAlpha = clamp(alpha, 0, 1);
-      ctx.fillStyle = rgb(p.ink);
+      ctx.fillStyle = rgb(c.glow);
       ctx.beginPath();
       ctx.ellipse(mx + wobble + rand(-1, 1) * spread * 0.2, y,
         spread * (0.18 + shimmer * 0.55), lerp(0.7, 3.1, k), 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // reflexo curto das estrelas mais fortes
-    ctx.globalAlpha = 0.10;
-    state.stars.forEach((s, i) => {
-      if (i % 7 !== 0) return;
-      const x = s.x * w;
-      const y = horizon + 6 + (1 - s.y) * depth * 0.12;
-      ctx.fillStyle = rgb(p.ink);
-      ctx.fillRect(x, y, 0.9, lerp(3, 9, Math.random()));
-    });
     ctx.globalAlpha = 1;
   }
 
   /* ---------- barco ---------- */
-  function drawBoat(p) {
+  function drawBoat(c) {
     const w = W(), h = H();
-    const scale = clamp(Math.min(w, h) / 780, 0.62, 1.45);
+    const scale = clamp(Math.min(w, h) / 620, 0.72, 1.9);
     const bx = state.boatX * w;
     const by = horizon + 10 + Math.sin(state.t * 0.55) * 3.2;
     const tilt = Math.sin(state.t * 0.55 + 1.1) * 0.016;
+    const night = clamp(1 - c.stars, 0.25, 1);
 
-    // sombra na água, antes de girar
     ctx.save();
     ctx.globalAlpha = 0.16;
     ctx.fillStyle = '#03080b';
@@ -282,20 +425,18 @@
     ctx.rotate(tilt);
     ctx.scale(scale, scale);
 
-    // mastro
-    ctx.strokeStyle = rgb(p.ink, 0.38);
+    ctx.strokeStyle = rgb(c.ink, 0.38);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(8, 2);
     ctx.lineTo(8, -74);
     ctx.stroke();
 
-    // vela principal
     const billow = Math.sin(state.t * 0.7) * 4;
-    const sail = ctx.createLinearGradient(10, -72, 52, -6);
-    sail.addColorStop(0, rgb(p.ink, 0.34));
-    sail.addColorStop(0.6, rgb(p.ink, 0.14));
-    sail.addColorStop(1, rgb(p.ink, 0.05));
+    const sail = ctx.createLinearGradient(10, -74, 58, -6);
+    sail.addColorStop(0, rgb(c.ink, 0.34));
+    sail.addColorStop(0.6, rgb(c.ink, 0.14));
+    sail.addColorStop(1, rgb(c.ink, 0.05));
     ctx.fillStyle = sail;
     ctx.beginPath();
     ctx.moveTo(10, -74);
@@ -304,8 +445,7 @@
     ctx.closePath();
     ctx.fill();
 
-    // vela de proa
-    ctx.fillStyle = rgb(p.ink, 0.12);
+    ctx.fillStyle = rgb(c.ink, 0.12);
     ctx.beginPath();
     ctx.moveTo(6, -40);
     ctx.quadraticCurveTo(-30, -26, -36, -8);
@@ -313,58 +453,129 @@
     ctx.closePath();
     ctx.fill();
 
-    // linha de pesca
-    const lineLen = 30 + state.lineDown * 104;
-    const sway = Math.sin(state.t * 0.8) * (3 + state.nibble * 7);
-    ctx.strokeStyle = rgb(p.ink, 0.5);
-    ctx.lineWidth = 0.9;
+    // quando o jogo controla a boia, a cena não desenha a dela
+    if (!state.bobber) {
+      const lineLen = 26 + state.lineDown * 40;
+      const sway = Math.sin(state.t * 0.8) * (2 + state.nibble * 5);
+      ctx.strokeStyle = rgb(c.ink, 0.45);
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(46, -26);
+      ctx.quadraticCurveTo(54 + sway * 0.5, -26 + lineLen * 0.45, 52 + sway, -26 + lineLen);
+      ctx.stroke();
+      ctx.fillStyle = rgb(c.glow);
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(52 + sway, -26 + lineLen, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    /* ---- a capivara pescadora, de perfil, virada para o mar ---- */
+    const fur = mix([74, 55, 44], c.ink, 0.12);
+    const furMid = mix([54, 39, 31], c.ink, 0.08);
+    const furDark = mix([32, 23, 18], c.ink, 0.05);
+    const rim = mix(c.ink, c.glow, 0.45);
+
+    // rabo atras, minimo
+    ctx.fillStyle = rgb(furDark);
     ctx.beginPath();
-    ctx.moveTo(52, -26);
-    ctx.quadraticCurveTo(64 + sway * 0.5, -26 + lineLen * 0.45, 60 + sway, -26 + lineLen);
+    ctx.ellipse(-31, -14, 3.4, 2.4, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // corpo sentado: volume de pão, um pouco inclinado
+    const body = ctx.createLinearGradient(-34, -32, -6, -6);
+    body.addColorStop(0, rgb(mix(fur, c.ink, 0.18)));
+    body.addColorStop(0.55, rgb(fur));
+    body.addColorStop(1, rgb(furDark));
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.ellipse(-18, -17, 15, 13.5, -0.10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // contraluz no dorso
+    ctx.strokeStyle = rgb(rim, 0.32);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(-18, -17, 15, 13.5, -0.10, Math.PI * 1.12, Math.PI * 1.92);
     ctx.stroke();
 
-    // boia
-    ctx.fillStyle = p.accent;
-    ctx.globalAlpha = 0.95;
+    // pescocinho: liga corpo e cabeca
+    ctx.fillStyle = rgb(furMid);
     ctx.beginPath();
-    ctx.arc(60 + sway, -26 + lineLen + Math.sin(state.t * 2.6) * 1.3, 2.3, 0, Math.PI * 2);
+    ctx.ellipse(-8, -27, 7, 8.5, 0.25, 0, Math.PI * 2);
     ctx.fill();
-    ctx.globalAlpha = 0.28;
-    ctx.beginPath();
-    ctx.arc(60 + sway, -26 + lineLen + Math.sin(state.t * 2.6) * 1.3, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
 
-    // pescador: corpo curvado, chapéu
-    const cape = 'rgba(3,8,11,0.94)';
-    ctx.fillStyle = cape;
+    // cabeca: focinho comprido e quadrado da capivara
+    ctx.fillStyle = rgb(fur);
     ctx.beginPath();
-    ctx.moveTo(-24, -6);
-    ctx.quadraticCurveTo(-23, -22, -17, -25);
-    ctx.quadraticCurveTo(-10, -26, -9, -18);
-    ctx.lineTo(-8, -6);
-    ctx.closePath();
+    ctx.ellipse(-1.5, -33, 11, 8.4, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    // ponta do focinho mais clara e achatada
+    ctx.fillStyle = rgb(mix(fur, c.ink, 0.22));
+    ctx.beginPath();
+    ctx.ellipse(6.6, -31.4, 5.2, 4.6, -0.12, 0, Math.PI * 2);
+    ctx.fill();
+    // narinas
+    ctx.fillStyle = rgb(furDark, 0.9);
+    ctx.beginPath(); ctx.ellipse(9.4, -32.6, 1.05, 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(7.4, -31.4, 1.0, 0.75, 0, 0, Math.PI * 2); ctx.fill();
+
+    // orelhas redondas: a de trás se mexe primeiro quando algo acontece
+    const ear = state.nibble * 1.0 + state.ear * 0.8;
+    const earTilt = Math.sin(state.t * 9) * 0.10 * ear;
+    ctx.fillStyle = rgb(furDark);
+    ctx.save();
+    ctx.translate(-8.6, -39.4);
+    ctx.rotate(-0.15 + earTilt - ear * 0.18);
+    ctx.beginPath(); ctx.ellipse(0, 0, 2.6, 2.9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(-4.2, -39.6);
+    ctx.rotate(0.05 + earTilt * 0.6 - ear * 0.10);
+    ctx.beginPath(); ctx.ellipse(0, 0, 2.4, 2.7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // interior da orelha, quente
+    if (ear > 0.1) {
+      ctx.fillStyle = rgb(mix([120, 80, 66], c.ink, 0.15), 0.55 * Math.min(1, ear));
+      ctx.beginPath();
+      ctx.ellipse(-4.4, -39.8, 1.2, 1.4, 0.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // olho: fechado, tranquilo
+    ctx.strokeStyle = rgb(furDark);
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(-2.4, -35.6, 1.5, Math.PI * 0.12, Math.PI * 0.92);
+    ctx.stroke();
+
+    // chapeu de palha, inclinado para tras
+    const straw = mix([168, 142, 98], c.ink, 0.16);
+    ctx.fillStyle = rgb(straw, 0.96);
+    ctx.beginPath();
+    ctx.ellipse(-4.5, -41.6, 11.5, 2.5, -0.10, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(-16, -29, 4.6, 0, Math.PI * 2);
+    ctx.ellipse(-5.6, -44.2, 5.8, 3.8, -0.08, Math.PI, Math.PI * 2);
     ctx.fill();
-    // chapéu
+    // fita do chapeu
+    ctx.strokeStyle = rgb(furDark, 0.55);
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.ellipse(-16, -33, 8.4, 1.9, -0.06, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(-16, -35, 4.4, 3.1, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    // braço até a vara
-    ctx.strokeStyle = cape;
-    ctx.lineWidth = 2.6;
+    ctx.moveTo(-10.4, -43.0);
+    ctx.quadraticCurveTo(-5.6, -41.4, -0.4, -43.2);
+    ctx.stroke();
+
+    // bracinho curto segurando a vara
+    ctx.strokeStyle = rgb(furMid);
+    ctx.lineWidth = 4.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-13, -21);
-    ctx.quadraticCurveTo(18, -32, 52, -26);
+    ctx.moveTo(0, -20);
+    ctx.quadraticCurveTo(20, -27, 44, -26);
     ctx.stroke();
 
-    // casco: borda de cima curva, quilha suave
     const hull = ctx.createLinearGradient(0, -8, 0, 20);
     hull.addColorStop(0, '#22333d');
     hull.addColorStop(0.45, '#16242c');
@@ -379,35 +590,35 @@
     ctx.closePath();
     ctx.fill();
 
-    // borda iluminada
-    ctx.strokeStyle = rgb(p.ink, 0.28);
+    ctx.strokeStyle = rgb(c.ink, 0.28);
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(-58, -6);
     ctx.quadraticCurveTo(-2, -1, 60, -8);
     ctx.stroke();
 
-    // lanterninha
-    const lg = ctx.createRadialGradient(-2, -34, 0, -2, -34, 46);
-    lg.addColorStop(0, 'rgba(255,214,150,0.42)');
-    lg.addColorStop(0.4, 'rgba(255,196,120,0.10)');
-    lg.addColorStop(1, 'rgba(255,196,120,0)');
-    ctx.fillStyle = lg;
-    ctx.beginPath();
-    ctx.arc(-2, -34, 46, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffd79a';
-    ctx.beginPath();
-    ctx.arc(-2, -34, 1.9, 0, Math.PI * 2);
-    ctx.fill();
+    // lanterninha só acende quando escurece
+    if (night > 0.45) {
+      const lg = ctx.createRadialGradient(-2, -34, 0, -2, -34, 46);
+      lg.addColorStop(0, `rgba(255,214,150,${0.42 * night})`);
+      lg.addColorStop(0.4, `rgba(255,196,120,${0.10 * night})`);
+      lg.addColorStop(1, 'rgba(255,196,120,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(-2, -34, 46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(255,215,154,${night})`;
+      ctx.beginPath();
+      ctx.arc(-2, -34, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
 
-    // reflexo quente da lanterna: só uma linha trêmula na água
     for (let i = 0; i < 5; i++) {
       const yy = by + (14 + i * 9) * scale;
       const wid = (18 + i * 7) * scale * (0.6 + 0.4 * Math.sin(state.t * 1.6 + i));
-      ctx.globalAlpha = 0.13 * (1 - i / 6);
+      ctx.globalAlpha = 0.13 * (1 - i / 6) * night;
       ctx.fillStyle = '#ffcf92';
       ctx.beginPath();
       ctx.ellipse(bx + 4 * scale + Math.sin(state.t * 0.9 + i) * 5 * scale, yy, wid, 1.1 * scale, 0, 0, Math.PI * 2);
@@ -417,20 +628,62 @@
   }
 
   /* ---------- vida ---------- */
-  function drawLights(p) {
+  function drawLights(c) {
     state.lights.forEach(l => {
       const flick = 0.72 + 0.28 * Math.sin(state.t * l.s + l.ph);
       const grd = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
-      grd.addColorStop(0, rgb(p.ink, 0.42 * flick));
-      grd.addColorStop(0.45, rgb(hexToRgb(p.accent), 0.10 * flick));
-      grd.addColorStop(1, rgb(p.ink, 0));
-      ctx.globalAlpha = l.a;
+      grd.addColorStop(0, rgb(c.ink, 0.42 * flick));
+      grd.addColorStop(0.45, rgb(c.glow, 0.10 * flick));
+      grd.addColorStop(1, rgb(c.ink, 0));
+      ctx.globalAlpha = l.a * clamp(c.stars + 0.25, 0, 1);
       ctx.fillStyle = grd;
       ctx.beginPath();
       ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
       ctx.fill();
     });
     ctx.globalAlpha = 1;
+  }
+
+  // o grande peixe do pôr do sol: uma sombra enorme, lenta, no horizonte
+  function drawLeviathan(c) {
+    if (!state.lev) {
+      // nasce perto do pôr do sol (18h = 0.75) e some sozinho
+      const near = Math.abs(((state.day - 0.76) + 1) % 1);
+      if (near < 0.02 && Math.random() < 0.004) {
+        state.lev = { x: -0.2, y: 0, ph: rand(0, 6), life: 0, dir: Math.random() > 0.5 ? 1 : -1 };
+      }
+      return;
+    }
+    const L = state.lev;
+    L.life += 0.016;
+    L.x += L.dir * 0.0016;
+    if (L.life > 26 || L.x > 1.3 || L.x < -0.3) { state.lev = null; return; }
+    const fade = Math.min(1, L.life / 5) * Math.min(1, (26 - L.life) / 5);
+    const y = horizon - H() * 0.006 + Math.sin(L.life * 0.6) * 3;
+    const x = L.x * W();
+    const size = Math.min(W(), H()) * 0.10;
+
+    ctx.save();
+    ctx.globalAlpha = 0.22 * fade;
+    ctx.fillStyle = rgb(mix(c.ink, c.glow, 0.4));
+    // corpo em três arcos, como uma corcova saindo da água
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(x + i * size * 0.55, y, size * (0.55 - i * 0.1), size * (0.16 - i * 0.03), 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+    // cauda
+    ctx.beginPath();
+    ctx.moveTo(x - size * 0.1, y);
+    ctx.quadraticCurveTo(x - size * 0.7, y - size * 0.55, x - size * 1.05, y - size * 0.1);
+    ctx.quadraticCurveTo(x - size * 0.6, y - size * 0.12, x - size * 0.1, y);
+    ctx.fill();
+    // respingo
+    ctx.globalAlpha = 0.10 * fade;
+    ctx.beginPath();
+    ctx.ellipse(x + size * 0.4, y + 4, size * 1.5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   function drawFish() {
@@ -440,7 +693,6 @@
       ctx.translate(f.x, clamp(f.y, deep, H() - 10));
       ctx.rotate(f.tilt);
 
-      // rastro
       ctx.globalAlpha = f.alpha * 0.18;
       ctx.strokeStyle = f.color;
       ctx.lineWidth = 1;
@@ -449,22 +701,19 @@
       ctx.lineTo(f.vx > 0 ? -56 : 56, 0);
       ctx.stroke();
 
-      // halo
       ctx.globalAlpha = f.alpha;
       const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 24);
-      glow.addColorStop(0, rgb(hexToRgb(f.color), 0.30));
-      glow.addColorStop(1, rgb(hexToRgb(f.color), 0));
+      glow.addColorStop(0, f.rgbA(0.30));
+      glow.addColorStop(1, f.rgbA(0));
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(0, 0, 24, 0, Math.PI * 2);
       ctx.fill();
 
-      // corpo
       ctx.fillStyle = f.color;
       ctx.beginPath();
       ctx.ellipse(0, 0, 7.2, 3.1, 0, 0, Math.PI * 2);
       ctx.fill();
-      // cauda
       const wag = Math.sin(state.t * 6 + f.ph) * 1.6;
       ctx.beginPath();
       ctx.moveTo(-6, 0);
@@ -472,25 +721,159 @@
       ctx.lineTo(-13.5, 4 + wag);
       ctx.closePath();
       ctx.fill();
-      // olho
       ctx.globalAlpha = f.alpha * 0.75;
       ctx.fillStyle = '#f4fbfa';
       ctx.beginPath();
       ctx.arc(4.2, -0.9, 0.75, 0, Math.PI * 2);
       ctx.fill();
-
       ctx.restore();
     });
     ctx.globalAlpha = 1;
   }
 
-  function drawPetals(p) {
+  // a boia e a linha, controladas pelo jogo
+  function drawBobber(c) {
+    const b = state.bobber;
+    if (!b) return;
+    const scale = clamp(Math.min(W(), H()) / 620, 0.72, 1.9);
+    const bx = state.boatX * W();
+    const by = horizon + 10 + Math.sin(state.t * 0.55) * 3.2;
+    const tipX = bx + 46 * scale;
+    const tipY = by - 26 * scale;
+    const sub = b.sub || 0;
+
+    ctx.save();
+    // linha
+    ctx.strokeStyle = rgb(c.ink, 0.42);
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.quadraticCurveTo((tipX + b.x) / 2, Math.min(tipY, b.y) - 10, b.x, b.y + sub);
+    ctx.stroke();
+
+    // a boia
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = rgb(c.glow);
+    ctx.beginPath();
+    ctx.arc(b.x, b.y + sub, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.22;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y + sub, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // anel de luz quando o peixe morde
+    if (b.hot) {
+      const k = (state.t * 1.6) % 1;
+      ctx.globalAlpha = (1 - k) * 0.5;
+      ctx.strokeStyle = rgb(c.glow);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y + sub, 6 + k * 26, (6 + k * 26) * 0.32, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // a descida: o mundo escurece e o peixe aparece lá embaixo
+  function drawDive(c) {
+    const d = state.dive;
+    if (!d || d.depth <= 0.01) return;
+    const w = W(), h = H(), depth = h - horizon;
+    const k = d.depth;
+
+    // tint de profundidade
+    ctx.fillStyle = `rgba(2,10,18,${0.10 + k * 0.55})`;
+    ctx.fillRect(0, horizon, w, depth);
+
+    // feixes de luz vindos de cima
+    for (let i = 0; i < 5; i++) {
+      const x = w * (0.2 + i * 0.16) + Math.sin(state.t * 0.3 + i) * 20;
+      const g = ctx.createLinearGradient(x, horizon, x + 40, h);
+      g.addColorStop(0, rgb(c.ink, 0.10 * (1 - k * 0.5)));
+      g.addColorStop(1, rgb(c.ink, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x, horizon); ctx.lineTo(x + 26, horizon); ctx.lineTo(x + 90, h); ctx.lineTo(x + 34, h);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // o peixe, subindo conforme o jogador puxa
+    if (d.fish) {
+      const rise = d.reel || 0;
+      const fy = horizon + depth * (0.72 - rise * 0.55) + Math.sin(state.t * 1.6) * 4;
+      const fx = w * (0.35 + 0.22 * Math.sin(state.t * 0.4)) + rise * (state.boatX * w - w * 0.45) * 0.4;
+      const size = Math.min(w, h) * 0.020 * (d.fish.scale || 1) * (0.55 + k * 0.55);
+      const col = d.fish.color;
+
+      ctx.save();
+      ctx.translate(fx, fy);
+      // halo
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 3);
+      g.addColorStop(0, hexA(col, 0.30));
+      g.addColorStop(1, hexA(col, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, size * 3, 0, Math.PI * 2); ctx.fill();
+
+      // corpo
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size, size * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // cauda
+      const wag = Math.sin(state.t * 4) * size * 0.12;
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.9, 0);
+      ctx.lineTo(-size * 1.7, -size * 0.6 + wag);
+      ctx.lineTo(-size * 1.7, size * 0.6 + wag);
+      ctx.closePath(); ctx.fill();
+      // olho
+      ctx.fillStyle = '#f4fbfa';
+      ctx.beginPath(); ctx.arc(size * 0.55, -size * 0.12, size * 0.11, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // a linha continua até o peixe
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = rgb(c.ink);
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(state.boatX * w + 40 * clamp(Math.min(w, h) / 620, 0.72, 1.9), horizon + 4);
+      ctx.quadraticCurveTo(fx + 30, (horizon + fy) * 0.55, fx + size * 0.9, fy);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // bolhas
+      for (let i = 0; i < 5; i++) {
+        const ph = (state.t * 0.5 + i * 0.2) % 1;
+        ctx.globalAlpha = (1 - ph) * 0.3;
+        ctx.strokeStyle = rgb(c.ink);
+        ctx.beginPath();
+        ctx.arc(fx + Math.sin(i * 2 + state.t) * 12, fy - ph * depth * 0.5, 1.6 + i * 0.3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // vinheta de profundidade
+    const vg = ctx.createLinearGradient(0, horizon, 0, h);
+    vg.addColorStop(0, 'rgba(2,8,14,0)');
+    vg.addColorStop(1, `rgba(2,8,14,${0.35 + k * 0.4})`);
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, horizon, w, depth);
+  }
+
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+
+  function drawPetals(c) {
     state.petals.forEach(pt => {
       ctx.save();
       ctx.translate(pt.x, pt.y);
       ctx.rotate(pt.rot);
       ctx.globalAlpha = pt.alpha * 0.55;
-      ctx.fillStyle = rgb(p.ink);
+      ctx.fillStyle = rgb(c.ink);
       ctx.beginPath();
       ctx.ellipse(0, 0, pt.r, pt.r * 0.34, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -499,10 +882,10 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawRipples(p) {
+  function drawRipples(c) {
     state.ripples.forEach(r => {
       ctx.globalAlpha = r.alpha * 0.3;
-      ctx.strokeStyle = rgb(p.ink);
+      ctx.strokeStyle = rgb(c.ink);
       ctx.lineWidth = 1;
       for (let i = 0; i < 3; i++) {
         ctx.beginPath();
@@ -524,11 +907,7 @@
   /* ---------- laço ---------- */
   function update(dt) {
     state.t += dt;
-
-    Object.keys(state.moodMix).forEach(k => {
-      const target = k === state.mood ? 1 : 0;
-      state.moodMix[k] += (target - state.moodMix[k]) * Math.min(1, dt * 0.9);
-    });
+    state.day = (state.day + (dt * 1000 * state.daySpeed) / DAY_MS) % 1;
 
     state.boatX += (state.boatTarget - state.boatX) * Math.min(1, dt * 0.35);
 
@@ -562,39 +941,88 @@
     state.ripples = state.ripples.filter(r => r.alpha > 0);
 
     if (state.nibble > 0) state.nibble = Math.max(0, state.nibble - dt * 1.4);
+    if (state.ear > 0) state.ear = Math.max(0, state.ear - dt * 0.22);
   }
 
+  let lastClock = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - (state.last || now)) / 1000);
     state.last = now;
     update(dt);
 
-    const p = mixPalette();
+    const c = climate();
     ctx.clearRect(0, 0, W(), H());
-    drawSky(p);
-    drawWater(p);
-    drawLights(p);
+    drawSky(c);
+    drawWater(c);
+    drawLeviathan(c);
+    drawDive(c);
+    drawLights(c);
     drawFish();
-    drawBoat(p);
-    drawRipples(p);
-    drawPetals(p);
+    drawBoat(c);
+    drawBobber(c);
+    drawRipples(c);
+    drawPetals(c);
+
+    // informa a hora do jogo para a interface
+    const nowMs = now;
+    if (nowMs - lastClock > 250) {
+      lastClock = nowMs;
+      if (window.Mar && window.Mar.onClock) window.Mar.onClock(state.day);
+    }
 
     requestAnimationFrame(frame);
   }
 
   /* ---------- api ---------- */
+  function fishColorRgb(color) {
+    const n = parseInt(color.slice(1), 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (a) => `rgba(${r},${g},${b},${a})`;
+  }
+
   window.Mar = {
-    init() {
+    onClock: null,
+    init(opts = {}) {
       resize();
+      state.daySpeed = opts.daySpeed || 1;
+      state.day = typeof opts.startDay === 'number' ? opts.startDay : 0.06;
+      // o mundo continua mesmo com a aba escondida
+      if (document.addEventListener) document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          const away = (Date.now() - state.hiddenAt) / 1000;
+          if (away > 1) state.day = (state.day + (away * 1000) / DAY_MS) % 1;
+        } else {
+          state.hiddenAt = Date.now();
+        }
+      });
       window.addEventListener('resize', resize, { passive: true });
-      setInterval(() => {
-        if (Math.random() < 0.55) spawnLight(rand(W() * 0.1, W() * 0.9), rand(H() * 0.05, H() * 0.3), rand(40, 90));
-      }, 5200);
       requestAnimationFrame(frame);
+    },
+    get day() { return state.day; },
+    setDay(d) { state.day = ((d % 1) + 1) % 1; },
+    setDaySpeed(s) { state.daySpeed = s; },
+    // hora do jogo, sem marcos: o relógio corre de 00:00 a 24:00 em 20 min
+    clockText() {
+      const totalMin = state.day * 24 * 60;
+      const hh = Math.floor(totalMin / 60) % 24;
+      const mm = Math.floor(totalMin % 60);
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    },
+    // as horas maiores dão nome ao ar, mas sem virar capítulo
+    hourName() {
+      const h = (state.day * 24) % 24;
+      if (h < 4.5) return 'madrugada';
+      if (h < 7) return 'primeira luz';
+      if (h < 11) return 'manhã';
+      if (h < 14) return 'meio-dia';
+      if (h < 17) return 'tarde';
+      if (h < 19.5) return 'pôr do sol';
+      if (h < 22) return 'crepúsculo';
+      return 'noite';
     },
     bob() {
       state.nibble = 1;
-      const scale = clamp(Math.min(W(), H()) / 780, 0.62, 1.45);
+      const scale = clamp(Math.min(W(), H()) / 620, 0.72, 1.9);
       this.ripple(state.boatX * W() + 60 * scale, horizon + 10 + (state.lineDown * 104) * scale);
     },
     ripple(x, y) {
@@ -605,7 +1033,6 @@
       });
       if (state.ripples.length > 10) state.ripples.shift();
     },
-    setMood(m) { if (moods[m]) state.mood = m; },
     sailTo(x) { state.boatTarget = clamp(x, 0.14, 0.86); },
     dropLine(k) { state.lineDown = clamp(k, 0, 1); },
     spawnFish(color, fromRight) {
@@ -615,7 +1042,7 @@
         y: rand(deep, H() - 14),
         vx: fromRight ? -rand(0.45, 1.15) : rand(0.45, 1.15),
         vy: rand(-0.04, 0.04),
-        color, alpha: 0, age: 0, life: rand(7, 13), ph: rand(0, 6.28), tilt: 0,
+        color, rgbA: fishColorRgb(color), alpha: 0, age: 0, life: rand(7, 13), ph: rand(0, 6.28), tilt: 0,
       });
       if (state.fish.length > 12) state.fish.shift();
     },
@@ -629,6 +1056,10 @@
       }
     },
     glow(x, y) { spawnLight(x, y); },
-    get size() { return { w: W(), h: H(), horizon }; },
+    setBobber(b) { state.bobber = b; },
+    setHook(sp) { if (state.dive) state.dive.fish = sp; },
+    setDive(d) { state.dive = d; },
+    feel(k = 1) { state.ear = clamp((state.ear || 0) + k, 0, 1.4); },
+    get size() { return { w: W(), h: H(), horizon, boatX: state.boatX }; },
   };
 })();
