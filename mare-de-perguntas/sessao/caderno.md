@@ -241,3 +241,16 @@ trilha ambiente, e o que diferencia visualmente cada hora.
 148. O mar escurece quando há um peixe antigo por perto.
 149. Quatro estações no mundo, ao longo dos dias de mar (8 dias cada).
 150. O valor mais importante: que o jogo dure mais do que a novidade.
+
+### Respostas da onda 25 — câmera isométrica e gráficos (151–156)
+151. Câmera isométrica em diagonal (~30°), vendo o topo e duas faces de cada coisa — o mundo vira um diorama.
+152. Direção de arte: pintura de guache — massas de cor com bordas macias, luz quente, sombras longas.
+153. A água é vista em faixas diagonais suaves, com ondas curtas correndo na diagonal e cintilância devagar.
+154. O mar é um mapa isométrico: o barco navega pelo diorama e a câmera acompanha por cima, na diagonal.
+155. Ilhas-diorama: cada ilha é um pedestal de barro com camadas, grama, pedras e copas redondas.
+156. Barco e capivara arredondados (madeira entalhada, chapéu de aba larga), não blocados.
+157. A interface acompanha o guache: botões redondos de madeira, relógio em placa de madeira, textos em creme quente.
+
+### Implementado (onda 25)
+- `cena.js` reescrito: projeção isométrica `P(mx,my,mz)` / `invP`; mar em azulejos diagonais; ilhas em prisma octogonal com camadas de barro, halo de água rasa e espuma; cabana, cais e farol isométricos; barco e capivara arredondados com vela de guache; bichos em 3/4 maiores; ordem de desenho por profundidade; em pé a câmera sobe (`KY=0.90`) para o diorama ocupar a tela.
+- `index.html`: botões redondos de madeira, placa de relógio em madeira, dica e avisos em creme quente, botão principal de madeira.
