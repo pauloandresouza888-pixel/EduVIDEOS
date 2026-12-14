@@ -1,0 +1,18 @@
+{
+  "name": "Maré — a capivara que pesca devagar",
+  "short_name": "Maré",
+  "description": "Um jogo de pesca contemplativo: uma capivara, um barco, um farol apagado e um mar que tem horas próprias.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0a1620",
+  "theme_color": "#0a1a26",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

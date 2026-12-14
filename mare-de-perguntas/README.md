@@ -54,3 +54,22 @@ python3 -m http.server 8000
 | `cena.js` | o mar em canvas: céu, sol, lua, água, barco, capivara, farol, peixes |
 | `jogo.js` | a pescaria: gestos, espécies, sorteio por profundidade e hora, save |
 | `sessao/caderno.md` | o caderno do design, com todas as decisões tomadas |
+
+## Abrir e instalar como app
+
+O jogo é um site estático (sem build, sem dependências). Para jogar local:
+
+```bash
+python3 -m http.server 4173 --bind 0.0.0.0 --directory mare-de-perguntas
+```
+
+E abrir `http://localhost:4173/`.
+
+**Instalar como app:**
+
+- **Chrome / Edge (desktop e Android):** abra o link → ícone de instalar na barra de endereço (ou menu ⋮ → "Instalar Maré" / "Instalar aplicativo"). Em seguida, "Criar atalho" na área de trabalho, se quiser o ícone fora do navegador.
+- **Safari (macOS):** Arquivo → "Adicionar ao Dock".
+- **Safari (iPhone/iPad):** Compartilhar → "Adicionar à Tela de Início".
+- **Qualquer navegador, sem instalar:** abra o link → menu do navegador → "Criar atalho" / "Salvar como atalho na área de trabalho".
+
+O app abre em tela cheia, com ícone e nome próprios (`manifest.webmanifest` + ícones PNG).
