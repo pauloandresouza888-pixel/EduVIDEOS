@@ -633,9 +633,28 @@
 
   function landFish() {
     const sp = G.fishSeen || G.fish;
+    const repetido = sp && save.caught.includes(sp.id);
     G.phase = 'landed';
     G.lastCatch = sp;
     save.total += 1;
+    if (repetido) {
+      // já está no caderno: devolve na hora, com um gesto e um som de água
+      G.phase = 'landed';
+      Mar.setDive(null);
+      Mar.setWeight(0);
+      Mar.presentFish(sp);
+      setTimeout(() => {
+        Som.splash(0.9);
+        say(`${sp.name} já está no caderno. De volta ao mar.`, 3600);
+      }, 1400);
+      setTimeout(() => {
+        Mar.presentFish(null);
+        G.fishSeen = null;
+        enterIdle();
+      }, 4200);
+      return;
+    }
+
     if (!save.caught.includes(sp.id)) {
       save.caught.push(sp.id);
       if (!save.when) save.when = {};

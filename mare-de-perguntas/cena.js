@@ -742,6 +742,27 @@
     ctx.lineTo(8, -74);
     ctx.stroke();
 
+    // estações: o barco se fecha no frio e se abre no calor
+    const season = Math.sin(((state.dayTotal || 0) + state.day) * Math.PI * 0.5);
+    const cold = clamp(-season, 0, 1);
+    if (cold > 0.05) {
+      // lona sobre a popa, amarrada com corda
+      ctx.fillStyle = rgb(mix([150, 138, 116], c.ink, 0.30), 0.75 * cold);
+      ctx.beginPath();
+      ctx.moveTo(-34, -26);
+      ctx.quadraticCurveTo(-14, -50, 6, -30);
+      ctx.quadraticCurveTo(-12, -22, -34, -26);
+      ctx.fill();
+      ctx.strokeStyle = rgb(c.ink, 0.30 * cold);
+      ctx.lineWidth = 0.9;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(-32 + i * 12, -27);
+        ctx.lineTo(-28 + i * 12, -38);
+        ctx.stroke();
+      }
+    }
+
     const billow = Math.sin(state.t * 0.7) * 4;
     const sail = ctx.createLinearGradient(10, -74, 58, -6);
     sail.addColorStop(0, rgb(c.ink, 0.34));

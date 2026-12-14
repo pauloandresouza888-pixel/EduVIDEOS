@@ -193,3 +193,11 @@ trilha ambiente, e o que diferencia visualmente cada hora.
 112. Cada bicho tem som próprio: castor tamborila, garça estala o bico, sapo coaxa, tartaruga sopra.
 113. Não há como "ver" o peixe: pesca no escuro e descobre ao puxar.
 114. O azar existe e é real; nada de ajuste escondido.
+
+### Respostas da onda 19 — o jogo inteiro (115–120)
+115. O barco muda com as estações (lona no frio, aberto no calor).
+116. Peixe repetido é devolvido na hora, com um gesto e um som de água.
+117. O jogo nunca pausa: o mundo continua andando sem você.
+118. Só o mar existe: nada fora dele.
+119. Sessões longas, de cerca de uma hora, com ritmo de travessia.
+120. O que mais importa: é bonito de mostrar para alguém.
