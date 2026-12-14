@@ -86,7 +86,7 @@
     lights: [], fish: [], stars: [], petals: [], ripples: [],
     last: 0, hiddenAt: 0, ear: 0,
     bobber: null, dive: null, critters: null, beacon: 0, beaconDay: -1, dayTotal: 0, lamp: 0, lampK: 0, shadows: [], flock: null,
-    weight: 0, weightK: 0, vx: 0, tiltExtra: 0, present: null,
+    weight: 0, weightK: 0, vx: 0, tiltExtra: 0, present: null, opening: 0, whale: null,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
   };
 
@@ -1361,6 +1361,80 @@
     ctx.globalAlpha = 1;
   }
 
+  // a baleia antiga: passa por baixo do barco, do tamanho de uma casa
+  function drawWhale(c) {
+    const wh = state.whale;
+    if (!wh) return;
+    const w = W(), h = H();
+    const k = wh.t / wh.dur;
+    const vis = Math.min(1, k * 4) * Math.min(1, (1 - k) * 4);
+    const x = (wh.dir > 0 ? -0.25 + k * 1.5 : 1.25 - k * 1.5) * w;
+    const y = horizon + (h - horizon) * 0.62 + Math.sin(state.wave * 0.6) * 6;
+    const L = Math.min(w, h) * 0.30;
+
+    ctx.save();
+    ctx.globalAlpha = vis * 0.62;
+    ctx.fillStyle = 'rgba(9,22,29,0.95)';
+    ctx.beginPath();
+    ctx.moveTo(x + L * wh.dir, y);
+    ctx.quadraticCurveTo(x + L * 0.4 * wh.dir, y - L * 0.20, x - L * 0.40 * wh.dir, y - L * 0.15);
+    ctx.quadraticCurveTo(x - L * 0.95 * wh.dir, y - L * 0.06, x - L * 1.15 * wh.dir, y - L * 0.20);
+    ctx.quadraticCurveTo(x - L * 0.98 * wh.dir, y + L * 0.05, x - L * 0.75 * wh.dir, y + L * 0.12);
+    ctx.quadraticCurveTo(x - L * 0.2 * wh.dir, y + L * 0.22, x + L * wh.dir, y + L * 0.04);
+    ctx.fill();
+
+    // marcas de barcos antigos: arranhões claros
+    ctx.globalAlpha = vis * 0.30;
+    ctx.strokeStyle = '#cfe3dd';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      const mx = x + L * (0.1 - i * 0.22) * wh.dir;
+      ctx.beginPath();
+      ctx.moveTo(mx, y - L * 0.10);
+      ctx.lineTo(mx + L * 0.07 * wh.dir, y - L * 0.01);
+      ctx.stroke();
+    }
+
+    // olho
+    ctx.globalAlpha = vis * 0.5;
+    ctx.fillStyle = '#e8f4ee';
+    ctx.beginPath(); ctx.arc(x + L * 0.62 * wh.dir, y - L * 0.01, 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawOpening() {
+    if (!(state.opening > 0)) return;
+    const w = W(), h = H();
+    const k = state.opening; // 1 -> 0
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, k * 1.6);
+    const og = ctx.createLinearGradient(0, 0, 0, h);
+    og.addColorStop(0, '#0a1620');
+    og.addColorStop(0.5, '#0c1c26');
+    og.addColorStop(1, '#050d12');
+    ctx.fillStyle = og;
+    ctx.fillRect(0, 0, w, h);
+
+    // uma única estrela, em cima da água escura
+    const sx = w * 0.66, sy = h * 0.22;
+    const tw = 0.7 + 0.3 * Math.sin(state.wave * 1.1);
+    ctx.globalAlpha = Math.min(1, k * 1.6) * tw;
+    ctx.fillStyle = '#fdfdff';
+    ctx.beginPath(); ctx.arc(sx, sy, 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha *= 0.30;
+    ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
+
+    // o reflexo da estrela, tremendo na água
+    ctx.globalAlpha = Math.min(1, k * 1.6) * 0.35;
+    for (let i = 0; i < 6; i++) {
+      const yy = h * 0.55 + i * 12 + Math.sin(state.wave * 0.9 + i) * 2;
+      ctx.fillRect(sx - 3 + Math.sin(state.wave + i) * 4, yy, 6 + (i % 2) * 4, 1);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
   function drawPetals(c) {
     state.petals.forEach(pt => {
       ctx.save();
@@ -1413,6 +1487,14 @@
     state.distK += (state.dist - state.distK) * Math.min(1, dt * 1.6);
     state.wave += dt;
     state.weightK += ((state.weight || 0) - state.weightK) * Math.min(1, dt * 2.4);
+    if (state.opening > 0) state.opening = Math.max(0, state.opening - dt * 0.16);
+
+    // a baleia passa por baixo, devagar
+    if (state.whale) {
+      state.whale.t += dt;
+      if (state.whale.t > state.whale.dur) state.whale = null;
+    }
+
     if (state.present) {
       state.present.t += dt;
       if (state.present.t > state.present.dur) state.present = null;
@@ -1498,8 +1580,10 @@
     drawBoat(c);
     drawBobber(c);
     drawPresent(c);
+    drawWhale(c);
     drawRipples(c);
     drawPetals(c);
+    drawOpening();
 
     // informa a hora do jogo para a interface
     const nowMs = now;
@@ -1610,6 +1694,11 @@
     setCritters(list) { state.critters = list; },
     setBeacon(k) { state.beacon = clamp(k, 0, 1); },
     setWeight(k) { state.weight = clamp(k, 0, 1); },
+    beginOpening(sec = 6) { state.opening = 1; },
+    showWhale() {
+      state.whale = { t: 0, dur: 22, dir: Math.random() > 0.5 ? 1 : -1 };
+    },
+    get whaleActive() { return !!state.whale; },
     presentFish(f) {
       state.present = f ? { t: 0, dur: 4.2, color: f.color, scale: f.scale || 1 } : null;
     },

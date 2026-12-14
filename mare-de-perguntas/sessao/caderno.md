@@ -161,3 +161,27 @@ Ondas de 6 perguntas. Cada resposta vira especificação de produção.
 ### Onda 15 · arte, animação e som (91–96)
 Variedade de silhueta, animação da capivara, arte do peixe, som da vara,
 trilha ambiente, e o que diferencia visualmente cada hora.
+
+### Respostas da onda 15 — arte, animação, som
+91. Cada hora tem assinatura de água (névoa baixa, transparência, bioluminescência).
+92. Capivara: 4 loops minúsculos (respiração, orelha, chapéu, olho).
+93. Peixes: cada um desenhado como ilustração científica.
+94. Cada vara tem som de arremesso próprio.
+95. Sem trilha: textura de água processada, sem melodia.
+96. Ao sair da água, a câmera desce até o peixe, devagar.
+
+### Respostas da onda 16 — feedback e mundo (97–102)
+97. Tudo responde na hora, mas nada pisca.
+98. Água vazia: nada acontece e o jogo não avisa nunca.
+99. 12 ilhas, reveladas aos poucos (6 visíveis por vez).
+100. A capivara resmunga baixinho quando puxa peixe pesado.
+101. Caderno cheio = frase no canto + um dia especial no mar.
+102. O jogo se adapta sozinho ao sistema (menos animações, alto contraste).
+
+### Respostas da onda 17 — o começo e o fim (103–108)
+103. Primeiro minuto: uma mão desenhada arrasta uma vez; se o jogador demorar 40 s, o pergaminho aparece.
+104. Abre na água escura com uma única estrela; o barco surge da escuridão.
+105. O jogo perdoa alguns erros: água vazia custa tempo, puxar demais custa o peixe.
+106. A baleia aparece uma vez, ao completar o caderno.
+107. Não existe ganhar: o jogo é um lugar.
+108. A frase final é "o mar continua".

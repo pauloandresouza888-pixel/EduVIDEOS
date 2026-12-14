@@ -144,6 +144,22 @@
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
         o.connect(g).connect(master); o.start(t0); o.stop(t0 + 0.5);
       }),
+      // resmungo baixinho da capivara ao puxar peso
+      grunt(level = 0.5) {
+        try {
+          if (!on) return; ensure();
+          const t0 = ctx.currentTime;
+          const o = ctx.createOscillator(); o.type = 'sawtooth';
+          o.frequency.setValueAtTime(150, t0);
+          o.frequency.exponentialRampToValueAtTime(96, t0 + 0.24);
+          const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 460;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(0.035 * level + 0.008, t0 + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+          o.connect(f).connect(g).connect(master); o.start(t0); o.stop(t0 + 0.34);
+        } catch (e) {}
+      },
       // arremesso: cada vara tem o seu timbre
       cast: safe((kind) => {
         if (!on) return; ensure();
@@ -209,10 +225,22 @@
     document.getElementById('depthDot').style.left = `${Math.round(d * 100)}%`;
   }
 
+  let hintTimer = null;
   function hint(text, urgent) {
     const h = $('hint');
     h.innerHTML = text;
     h.classList.toggle('urgent', !!urgent);
+    h.classList.add('on');
+  }
+
+  // mensagem com tempo próprio: a próxima cancela esta
+  function say(text, ms = 4000, urgent) {
+    clearTimeout(hintTimer);
+    hint(text, urgent);
+    hintTimer = setTimeout(() => {
+      const h = $('hint');
+      h.classList.remove('on', 'urgent');
+    }, ms);
   }
 
   /* ---------------- pescaria ---------------- */
@@ -234,7 +262,7 @@
     const rawDist = clamp((y - startY) / (size.h - startY), 0, 1);
     const dist = Math.min(rawDist, rod.reach);
     if (rawDist > rod.reach + 0.03) {
-      hint(`A ${rod.name} não alcança tão longe. O castor pode te dar uma melhor.`, false);
+      say(`A ${rod.name} não alcança tão longe.`, 3200);
     }
     Som.splash(rod.splash);
     Som.cast(rod.id);
@@ -258,6 +286,8 @@
       if (k < 1) requestAnimationFrame(fly);
       else {
         G.phase = 'waiting';
+    clearTimeout(hintTimer);
+    $('hint').classList.remove('on', 'urgent');
         G.bobber.y = y;
         G.bobber.hot = false;
         G._waitStart = performance.now();
@@ -476,7 +506,10 @@
     if (G.phase === 'reeling') {
       // cabo de guerra: segurar puxa, mas a linha estica; soltar alivia
       const heavy = G.fishSeen ? clamp((G.fishSeen.scale - 0.8) / 1.2, 0, 1) : 0;
-      G.tension = clamp((G.tension || 0) + (G.dragging ? 0.30 : -0.45) * (0.5 + heavy) / 60, 0, 1);
+      const tNow = G.tension || 0;
+      const push = G.dragging ? 0.15 * (0.6 + heavy) * (1 + tNow * 1.7) : -0.55 * (0.6 + heavy);
+      G.tension = clamp(tNow + push / 60, 0, 1);
+      if (G.dragging && heavy > 0.45 && Math.random() < 0.004) Som.grunt(0.5);
       if (G.dragging && G.tension < 0.98) {
         G.reelUp = clamp((G.reelUp || 0) + 0.45 / 60, 0, 1);
       }
@@ -563,7 +596,15 @@
     if (agora !== antes) {
       save._rodId = agora;
       writeSave(save);
-      if (antes) setTimeout(() => hint(`Agora você pesca com a ${currentRod().name}.`), 1200);
+      if (antes) setTimeout(() => say(`Agora você pesca com a ${currentRod().name}.`, 4500), 1200);
+    }
+
+    // caderno cheio: a baleia passa, uma única vez na vida daquele save
+    if (save.caught.length >= SPECIES.length && !save._whale) {
+      save._whale = true;
+      writeSave(save);
+      if (Mar.showWhale) Mar.showWhale();
+      setTimeout(() => say('O caderno está cheio. O mar não diz nada.', 5000), 2500);
     }
 
     if (save.total === 3) setTimeout(() => {
@@ -650,6 +691,12 @@
   window.addEventListener('resize', () => {});
 
   /* ---------------- botões ---------------- */
+  // uma mão desenhada arrasta uma vez, e desaparece
+  function showFirstHint() {
+    if (G.phase !== 'idle') return; // você já descobriu sozinho
+    say('<span class="hand">☝</span> arraste o barco pelo mar', 5200);
+  }
+
   function begin() {
     Som.unlock(); Som.start();
     document.body.classList.add('played');
@@ -811,6 +858,10 @@
     const clockEl = $('clock');
     if (clockEl) clockEl.classList.toggle('hot', rara);
   };
+
+  // abertura: água escura com uma estrela, e o barco surge
+  Mar.beginOpening();
+  setTimeout(showFirstHint, 1400);
 
   // começa direto no mar, de madrugada, sem tela de título
   setTimeout(() => {
