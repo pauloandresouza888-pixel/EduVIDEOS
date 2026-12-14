@@ -117,3 +117,11 @@ Ondas de 6 perguntas. Cada resposta vira especificação de produção.
 58. Coleção: só o caderno — o barco não muda.
 59. Farol: acende 1x por dia (a cada 20 min), por 8 segundos, e revela o ponto do peixe antigo.
 60. Ilhas: uma delas só existe na maré baixa (e afunda de novo).
+
+### Respostas da onda 10 — a conversa
+61. Língua: português arrastado, como se a boca tivesse água ("a-a-água").
+62. Legenda: uma linha pequena embaixo, em itálico, só o essencial.
+63. O bicho fala quando você pesca algo na frente dele.
+64. Castor: um lampião na proa que revela as sombras dos peixes à noite.
+65. Tartaruga: uma dica de hora por dia, uma só.
+66. O fim da conversa nunca se sabe: falas repetem com variações.

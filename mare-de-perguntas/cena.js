@@ -85,7 +85,7 @@
     nibble: 0,
     lights: [], fish: [], stars: [], petals: [], ripples: [],
     last: 0, hiddenAt: 0, ear: 0,
-    bobber: null, dive: null, critters: null, beacon: 0, beaconDay: -1, dayTotal: 0,
+    bobber: null, dive: null, critters: null, beacon: 0, beaconDay: -1, dayTotal: 0, lamp: 0, lampK: 0, shadows: [],
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
   };
 
@@ -867,6 +867,22 @@
     ctx.quadraticCurveTo(-2, -1, 60, -8);
     ctx.stroke();
 
+    // lampião da proa: acende com o item do castor e varre as sombras
+    if (state.lampK > 0.01) {
+      const lx = 52, ly = -16;
+      const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, 120);
+      g.addColorStop(0, `rgba(255,226,170,${0.55 * state.lampK})`);
+      g.addColorStop(0.25, `rgba(255,206,140,${0.18 * state.lampK})`);
+      g.addColorStop(1, 'rgba(255,206,140,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(lx, ly, 120, 0, Math.PI * 2); ctx.fill();
+      // corpo do lampião
+      ctx.fillStyle = 'rgba(12,18,22,0.9)';
+      ctx.fillRect(lx - 2.6, ly - 1, 5.2, 7);
+      ctx.fillStyle = `rgba(255,232,186,${0.95 * state.lampK})`;
+      ctx.beginPath(); ctx.arc(lx, ly - 1.6, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+
     // lanterninha só acende quando escurece
     if (night > 0.45) {
       const lg = ctx.createRadialGradient(-2, -34, 0, -2, -34, 46);
@@ -885,6 +901,18 @@
 
     ctx.restore();
 
+    if (state.lampK > 0.01) {
+      for (let i = 0; i < 6; i++) {
+        const yy = by + (12 + i * 10) * scale;
+        const wid = (26 + i * 10) * scale * (0.7 + 0.3 * Math.sin(state.t * 1.2 + i));
+        ctx.globalAlpha = 0.16 * (1 - i / 7) * state.lampK;
+        ctx.fillStyle = '#ffdca8';
+        ctx.beginPath();
+        ctx.ellipse(bx + 30 * scale + Math.sin(state.t * 0.7 + i) * 6 * scale, yy, wid, 1.4 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
     for (let i = 0; i < 5; i++) {
       const yy = by + (14 + i * 9) * scale;
       const wid = (18 + i * 7) * scale * (0.6 + 0.4 * Math.sin(state.t * 1.6 + i));
@@ -954,6 +982,34 @@
     ctx.ellipse(x + size * 0.4, y + 4, size * 1.5, 3, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  // sombras de peixes que passam fundo: só o lampião as revela
+  function drawShadows(c) {
+    const k = state.lampK;
+    if (k < 0.02) return;
+    const w = W(), h = H();
+    state.shadows.forEach(sh => {
+      const x = sh.x * w;
+      const y = horizon + sh.y * (h - horizon);
+      const d = Math.hypot(x - state.boatX * w, y - horizon - 40);
+      const near = clamp(1 - d / (Math.min(w, h) * 0.55), 0, 1);
+      if (near <= 0.02) return;
+      ctx.save();
+      ctx.globalAlpha = 0.30 * near * k;
+      ctx.fillStyle = '#020609';
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(state.wave * 0.4 + sh.ph) * 0.2);
+      const sz = Math.min(w, h) * 0.020 * sh.scale;
+      ctx.beginPath(); ctx.ellipse(0, 0, sz, sz * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-sz * 0.9, 0);
+      ctx.lineTo(-sz * 1.7, -sz * 0.5);
+      ctx.lineTo(-sz * 1.7, sz * 0.5);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    });
+    ctx.globalAlpha = 1;
   }
 
   function drawFish() {
@@ -1185,6 +1241,14 @@
     state.zoomK += (state.zoom - state.zoomK) * Math.min(1, dt * 1.6);
     state.distK += (state.dist - state.distK) * Math.min(1, dt * 1.6);
     state.wave += dt;
+    state.lampK += ((state.lamp ? 1 : 0) - state.lampK) * Math.min(1, dt * 1.4);
+    if (state.lamp && Math.random() < dt * 0.6 && state.shadows.length < 5) {
+      state.shadows.push({ x: Math.random(), y: rand(0.25, 0.85), scale: rand(0.7, 1.8), ph: rand(0, 6.28), v: rand(-0.02, 0.02) });
+    }
+    state.shadows.forEach(sh => {
+      sh.x += sh.v * dt;
+      if (sh.x < -0.1) sh.x = 1.1; if (sh.x > 1.1) sh.x = -0.1;
+    });
     // rastro: some devagar
     state.wake.forEach(w => { w.age += dt; w.a = Math.max(0, 1 - w.age / 9); });
     state.wake = state.wake.filter(w => w.a > 0.02);
@@ -1251,6 +1315,7 @@
     drawWake(c);
     drawLeviathan(c);
     drawDive(c);
+    drawShadows(c);
     drawLights(c);
     drawFish();
     drawBoat(c);
@@ -1366,6 +1431,8 @@
     get islands() { return state.islands; },
     setCritters(list) { state.critters = list; },
     setBeacon(k) { state.beacon = clamp(k, 0, 1); },
+    setLamp(v) { state.lamp = !!v; },
+    get lamp() { return !!state.lamp; },
     get tide() { return tideAt(); },
     addCritter(cr) { (state.critters = state.critters || []).push(cr); },
     get size() { return { w: W(), h: H(), horizon, boatX: state.boatX }; },

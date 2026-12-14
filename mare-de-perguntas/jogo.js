@@ -430,12 +430,18 @@
     G.lastCatch = sp;
     save.total += 1;
     if (!save.caught.includes(sp.id)) save.caught.push(sp.id);
+    if (save.total === 3) setTimeout(() => {
+      speak('castor', 0.13);
+      syncLamp();
+      hint('O castor deixou um lampião na proa. À noite, ele revela as sombras.');
+    }, 1400);
     save.aquario.push(sp.id);
     writeSave(save);
     Som.splash(0.7); Som.creak(0.6);
     Mar.feel(1.4);
     showCatch(sp);
-    hint('Solte no convés. Ele vai nadar no aquário.');
+    maybeTalkNear(G.bobber && G.bobber.x != null ? G.bobber.x / Mar.size.w : Mar.size.boatX);
+    hint('Solte no convés. Ele vai nadar no caderno.');
     Mar.setHook(null);
     setTimeout(() => {
       if (G.phase === 'landed') enterIdle();
@@ -550,6 +556,60 @@
     if (e.key === 'n' || e.key === 'N') openNotebook();
   });
 
+  /* ---------------- a fala dos bichos ---------------- */
+  // a língua é o português com água na boca: vogais arrastadas, consoantes moles
+  function watery(txt) {
+    return txt
+      .replace(/a/gi, (m) => (Math.random() < 0.55 ? m + 'a' : m))
+      .replace(/e/gi, (m) => (Math.random() < 0.4 ? m + 'e' : m))
+      .replace(/o/gi, (m) => (Math.random() < 0.45 ? m + 'o' : m))
+      .replace(/([mnlr])/g, (m) => (Math.random() < 0.25 ? m + m : m));
+  }
+
+  const TALK = {
+    castor: [
+      { saida: 'A madeira boa vem na maré de dentro.', legenda: 'A madeira boa vem na maré de dentro.' },
+      { saida: 'Já remendei três cascos esta semana.', legenda: 'Já remendei três cascos esta semana.' },
+      { saida: 'Se escurecer, acende o lampião. As sombras gostam de ser vistas.', legenda: 'Se escurecer, acende o lampião.' },
+    ],
+    garca: [
+      { saida: 'Eu não pesco. Eu espero que alguém pesque.', legenda: 'Eu não pesco. Só espero.' },
+      { saida: 'O peixe que você quer está onde você já foi, mas em outra hora.', legenda: 'O peixe está onde você já foi, em outra hora.' },
+      { saida: 'Pescoço comprido vê longe. Estômago pequeno perdoa.', legenda: 'Pescoço comprido vê longe.' },
+    ],
+    sapo: [
+      { saida: 'Ouvi tudo o que caiu na água esta noite.', legenda: 'Ouvi tudo o que caiu na água.' },
+      { saida: 'A lua também caiu, mas ninguém me acreditou.', legenda: 'A lua também caiu.' },
+      { saida: 'Se você ficar quieto dois minutos, eu falo mais.', legenda: 'Fique quieto dois minutos.' },
+    ],
+    tartaruga: [
+      { saida: 'Antes do farol, essa água era só escura.', legenda: 'Antes do farol, essa água era só escura.' },
+      { saida: 'Hoje o peixe antigo gosta da hora em que a lua nasce atrasada.', legenda: 'Hoje o peixe antigo gosta da madrugada.' },
+      { saida: 'Eu já fui rápida. Você não vai acreditar, mas já fui.', legenda: 'Eu já fui rápida.' },
+    ],
+  };
+
+  let talkTimer = null;
+  function speak(kind, x) {
+    const lines = TALK[kind];
+    if (!lines) return;
+    const l = pick(lines);
+    const c = $('catch');
+    c.querySelector('b').innerHTML = watery(l.saida);
+    c.querySelector('span').textContent = l.legenda;
+    c.classList.add('on', 'talk');
+    clearTimeout(talkTimer);
+    talkTimer = setTimeout(() => c.classList.remove('on', 'talk'), 5200);
+    Som.splash(0.25);
+  }
+
+  // largura falada do bicho: fala quando ela pesca algo na frente
+  function maybeTalkNear(x) {
+    const hour = Mar.hourName();
+    const near = CRITTERS.find(c => c.hours.includes(hour) && Math.abs(c.x - x) < 0.16);
+    if (near) setTimeout(() => speak(near.kind, near.x), 900);
+  }
+
   /* ---------------- o farol ---------------- */
   function triggerBeacon() {
     const t = performance.now();
@@ -568,6 +628,12 @@
     { kind: 'tartaruga', x: 0.86, hours: ['primeira luz','crepúsculo'], asleep: [] },
   ];
 
+  function syncLamp() {
+    const temLampiao = save.total >= 3;
+    Mar.setLamp(temLampiao);
+    return temLampiao;
+  }
+
   function syncCritters() {
     const hour = Mar.hourName();
     const list = CRITTERS.map((c, i) => ({
@@ -583,6 +649,7 @@
   /* ---------------- início ---------------- */
   Mar.init({ startDay: save.day });
   syncCritters();
+  syncLamp();
   Mar.onClock = (day) => {
     save.day = day;
     updateHUD();
