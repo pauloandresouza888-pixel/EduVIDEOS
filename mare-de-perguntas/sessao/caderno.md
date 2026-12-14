@@ -109,3 +109,11 @@ Ondas de 6 perguntas. Cada resposta vira especificação de produção.
 ### Implementado
 - `drawCritters` na cena: 4 silhuetas + versão dormindo (vulto com respiração).
 - `syncCritters()` no jogo: cada bicho acorda/dorme pela hora do dia.
+
+### Respostas da onda 9
+55. Espera: a capivara vive sozinha (cochila, ajusta o chapéu, espanta inseto).
+56. Profundidade: o caderno diz em que faixa cada peixe aparece; você consulta.
+57. Nada quebra: o risco é perder o peixe, nunca o barco.
+58. Coleção: só o caderno — o barco não muda.
+59. Farol: acende 1x por dia (a cada 20 min), por 8 segundos, e revela o ponto do peixe antigo.
+60. Ilhas: uma delas só existe na maré baixa (e afunda de novo).

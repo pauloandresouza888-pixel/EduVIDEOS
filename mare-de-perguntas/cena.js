@@ -85,7 +85,7 @@
     nibble: 0,
     lights: [], fish: [], stars: [], petals: [], ripples: [],
     last: 0, hiddenAt: 0, ear: 0,
-    bobber: null, dive: null, critters: null,
+    bobber: null, dive: null, critters: null, beacon: 0, beaconDay: -1, dayTotal: 0,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
   };
 
@@ -271,14 +271,30 @@
     }
   }
 
+  // a maré: sobe e desce duas vezes por dia (0 = baixa, 1 = alta)
+  function tideAt() {
+    return 0.5 + 0.5 * Math.sin((state.day - 0.1) * Math.PI * 4);
+  }
+
   function drawIslands(c) {
     const fog = clamp(c.mist, 0, 1);
+    const tide = tideAt();
+    // a ilha 9 só existe na maré baixa
+    if (!state.islands.find(i => i.tidal)) {
+      state.islands.push({ x: 0.47, w: 0.030, h: 0.030, kind: 2, far: 0.9, tidal: true, ph: 1.1, sp: 1 });
+    }
     state.islands.forEach((is, i) => {
       const x = is.x * W();
       const base = horizon + 1;
       const w = is.w * W();
-      const h = is.h * H();
+      let h = is.h * H();
       const depthFade = 0.30 + (1 - is.far) * 0.35;
+      if (is.tidal) {
+        // só aparece quando a maré está baixa; afunda sem alarde
+        const show = clamp((0.42 - tide) / 0.24, 0, 1);
+        if (show <= 0.01) return;
+        h *= show;
+      }
       const tone = mix(mix(c.sky[2], c.ink, 0.18), c.sky[1], 0.5);
       ctx.save();
       ctx.globalAlpha = clamp(depthFade * (1 - fog * 0.35), 0, 1);
@@ -464,9 +480,38 @@
     ctx.fill();
 
     // o vidro do farol: apagado, mas com um resto de brilho
-    ctx.globalAlpha = 0.30 * (1 - fog * 0.4);
-    ctx.fillStyle = rgb(mix(c.ink, [255, 226, 170], 0.55));
+    const lit = state.beacon || 0;
+    ctx.globalAlpha = clamp(0.30 * (1 - fog * 0.4) + lit * 0.9, 0, 1);
+    ctx.fillStyle = rgb(mix(c.ink, [255, 226, 170], 0.55 + lit * 0.45));
     ctx.fillRect(x - wdt * 0.22, base - h - h * 0.12, wdt * 0.44, h * 0.09);
+
+    // quando acende: um facho girando devagar e um halo enorme
+    if (lit > 0.01) {
+      const lampY = base - h - h * 0.075;
+      const glow = ctx.createRadialGradient(x, lampY, 0, x, lampY, Math.min(W(), H()) * 0.34);
+      glow.addColorStop(0, `rgba(255,232,182,${0.55 * lit})`);
+      glow.addColorStop(0.18, `rgba(255,214,150,${0.16 * lit})`);
+      glow.addColorStop(1, 'rgba(255,214,150,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - W() * 0.4, lampY - H() * 0.4, W() * 0.8, H() * 0.8);
+
+      // facho: um cone que varre o mar
+      const ang = -Math.PI * 0.5 + Math.sin(state.wave * 0.7) * 0.55;
+      ctx.save();
+      ctx.translate(x, lampY);
+      ctx.rotate(ang);
+      const beam = ctx.createLinearGradient(0, 0, W() * 0.5, 0);
+      beam.addColorStop(0, `rgba(255,236,196,${0.26 * lit})`);
+      beam.addColorStop(1, 'rgba(255,236,196,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W() * 0.5, -H() * 0.09);
+      ctx.lineTo(W() * 0.5, H() * 0.09);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
 
     // reflexo trêmulo do farol na água
     ctx.globalAlpha = 0.12 * (1 - fog * 0.5);
@@ -1132,7 +1177,9 @@
   /* ---------- laço ---------- */
   function update(dt) {
     state.t += dt;
+    const prevDay = state.day;
     state.day = (state.day + (dt * 1000 * state.daySpeed) / DAY_MS) % 1;
+    if (state.day < prevDay) state.dayTotal += 1;
 
     state.boatX += (state.boatTarget - state.boatX) * Math.min(1, dt * 0.35);
     state.zoomK += (state.zoom - state.zoomK) * Math.min(1, dt * 1.6);
@@ -1247,6 +1294,7 @@
       requestAnimationFrame(frame);
     },
     get day() { return state.day; },
+    get dayTotal() { return state.dayTotal; },
     setDay(d) { state.day = ((d % 1) + 1) % 1; },
     setDaySpeed(s) { state.daySpeed = s; },
     // hora do jogo, sem marcos: o relógio corre de 00:00 a 24:00 em 20 min
@@ -1317,6 +1365,8 @@
     },
     get islands() { return state.islands; },
     setCritters(list) { state.critters = list; },
+    setBeacon(k) { state.beacon = clamp(k, 0, 1); },
+    get tide() { return tideAt(); },
     addCritter(cr) { (state.critters = state.critters || []).push(cr); },
     get size() { return { w: W(), h: H(), horizon, boatX: state.boatX }; },
   };

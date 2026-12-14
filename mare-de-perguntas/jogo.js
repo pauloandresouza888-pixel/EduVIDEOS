@@ -402,6 +402,17 @@
     G.focus = (G.focus == null ? 0 : G.focus) + (targetFocus - (G.focus || 0)) * 0.045;
     Mar.setFocus(G.focus);
 
+    // farol: acende uma vez por dia do jogo (8 s) e revela o ponto do peixe antigo
+    const dayCount = Math.floor(Mar.dayTotal || 0);
+    if (dayCount !== G._dayCount) {
+      G._dayCount = dayCount;
+      if (dayCount >= 1) triggerBeacon();
+    }
+    if (G.beaconUntil && performance.now() > G.beaconUntil) {
+      G.beaconUntil = null;
+      Mar.setBeacon(0);
+    }
+
     // navegação: o barco vai sozinho até o ponto escolhido
     if (G.phase === 'sailing') {
       const M = Mar.size;
@@ -538,6 +549,16 @@
     if (e.key === 'Escape') closeNotebook();
     if (e.key === 'n' || e.key === 'N') openNotebook();
   });
+
+  /* ---------------- o farol ---------------- */
+  function triggerBeacon() {
+    const t = performance.now();
+    G.beaconUntil = t + 8000;
+    G.antigoPoint = { x: 0.22 + Math.random() * 0.56, hour: Mar.hourName() };
+    Mar.setBeacon(1);
+    Som.shimmer(0.8);
+    hint('O farol acendeu.', false);
+  }
 
   /* ---------------- os bichos das ilhas ---------------- */
   const CRITTERS = [
