@@ -144,6 +144,32 @@
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
         o.connect(g).connect(master); o.start(t0); o.stop(t0 + 0.5);
       }),
+      // assinaturas sonoras dos bichos
+      critter(id) {
+        try {
+          if (!on) return; ensure();
+          const t0 = ctx.currentTime;
+          const tone = (type, f1, f2, dur, vol) => {
+            const o = ctx.createOscillator(); o.type = type;
+            o.frequency.setValueAtTime(f1, t0);
+            o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            o.connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+          };
+          if (id === 'castor') { // tamborila na madeira: três batidas graves
+            [0, 0.10, 0.22].forEach((d, i) => setTimeout(() => { try { tone('sine', 120 - i * 8, 62, 0.12, 0.045); } catch (e) {} }, d * 1000));
+          } else if (id === 'garca') { // estala o bico: dois cliques secos
+            [0, 0.14].forEach(d => setTimeout(() => { try { tone('square', 1900, 700, 0.05, 0.02); } catch (e) {} }, d * 1000));
+          } else if (id === 'sapo') { // coaxa grave e curto
+            tone('sawtooth', 96, 74, 0.22, 0.028);
+          } else { // tartaruga sopra: ar de fole
+            tone('sine', 320, 180, 0.55, 0.018);
+          }
+        } catch (e) {}
+      },
       // resmungo baixinho da capivara ao puxar peso
       grunt(level = 0.5) {
         try {
@@ -436,17 +462,37 @@
     if (!save.caught.length) {
       list.innerHTML = '<p class="empty">O caderno está em branco. Toda página começa com a primeira linha jogada ao mar.</p>';
     } else {
-      list.innerHTML = save.caught.map(id => {
-        const sp = SPECIES.find(s => s.id === id) || { name: id, desc: '', color: '#bfe6e6', body: BODIES[0], state: 'comum' };
-        return `<div class="entry"><canvas class="thumb" data-id="${id}" width="108" height="68"></canvas>
-          <div><div class="nm">${sp.name}</div><div class="ds">${sp.desc}</div></div></div>`;
-      }).join('');
+      // cada peixe numa página à mão, com a hora em que foi visto, como anotação de verdade
+      const seen = save.caught.map(id => {
+        const sp = SPECIES.find(s => s.id === id) || { id, name: id, desc: '', color: '#bfe6e6', body: BODIES[0], state: 'comum' };
+        const when = (save.when && save.when[id]) || '';
+        return { sp, when };
+      });
+      // embaralha estável: a ordem é sempre a mesma, mas não é a da lista
+      const seq = seen.slice().sort((a, b) => (a.sp.id.length % 7) - (b.sp.id.length % 7) || a.sp.name.localeCompare(b.sp.name));
+      const faltam = SPECIES.filter(sp => !save.caught.includes(sp.id));
+
+      list.innerHTML = seq.map(({ sp, when }) =>
+        `<div class="entry"><canvas class="thumb" data-id="${sp.id}" width="108" height="68"></canvas>
+          <div><div class="nm">${sp.name}</div><div class="ds">${sp.desc}</div>
+          ${when ? `<div class="wh">${when}</div>` : ''}</div></div>`
+      ).join('') + (faltam.length
+        ? `<div class="ghosts">${faltam.map(sp =>
+            `<div class="entry ghost"><canvas class="thumb" data-ghost="${sp.id}" width="108" height="68"></canvas>
+             <div><div class="nm">— — —</div></div></div>`).join('')}</div>`
+        : '');
+
       list.querySelectorAll('canvas.thumb').forEach(cv => {
-        const sp = SPECIES.find(s => s.id === cv.dataset.id);
-        if (!sp) return;
         const c = cv.getContext('2d');
         c.scale(2, 2);
-        drawSketch(c, sp, 54, 34, performance.now());
+        if (cv.dataset.ghost) {
+          const sp = SPECIES.find(x => x.id === cv.dataset.ghost);
+          c.globalAlpha = 0.13;
+          drawSketch(c, sp, 54, 34, 0);
+        } else {
+          const sp = SPECIES.find(x => x.id === cv.dataset.id);
+          if (sp) drawSketch(c, sp, 54, 34, performance.now());
+        }
       });
     }
     $('drawer').classList.add('on');
@@ -590,7 +636,11 @@
     G.phase = 'landed';
     G.lastCatch = sp;
     save.total += 1;
-    if (!save.caught.includes(sp.id)) save.caught.push(sp.id);
+    if (!save.caught.includes(sp.id)) {
+      save.caught.push(sp.id);
+      if (!save.when) save.when = {};
+      save.when[sp.id] = `${Mar.hourName()} · ${String(Math.floor((Mar.day % 1) * 24)).padStart(2, '0')}h`;
+    }
     const antes = save._rodId;
     const agora = currentRod().id;
     if (agora !== antes) {
@@ -841,6 +891,14 @@
       ph: i * 1.7,
     }));
     Mar.setCritters(list);
+    // cada bicho que acabou de acordar se anuncia, uma vez
+    if (G._hour) {
+      list.forEach(c => {
+        if (c.awake && !(G._awake || {})[c.kind]) Som.critter(c.kind);
+      });
+    }
+    G._awake = {};
+    list.forEach(c => { G._awake[c.kind] = c.awake; });
   }
 
   /* ---------------- início ---------------- */

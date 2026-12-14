@@ -185,3 +185,11 @@ trilha ambiente, e o que diferencia visualmente cada hora.
 106. A baleia aparece uma vez, ao completar o caderno.
 107. Não existe ganhar: o jogo é um lugar.
 108. A frase final é "o mar continua".
+
+### Respostas da onda 18 — caderno, bichos, azar (109–114)
+109. Caderno espalhado: cada peixe numa página, como anotação de verdade.
+110. As espécies que faltam aparecem como silhueta apagada, sem nome.
+111. O caderno só escreve quando você pega algo novo.
+112. Cada bicho tem som próprio: castor tamborila, garça estala o bico, sapo coaxa, tartaruga sopra.
+113. Não há como "ver" o peixe: pesca no escuro e descobre ao puxar.
+114. O azar existe e é real; nada de ajuste escondido.
