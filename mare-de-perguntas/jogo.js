@@ -64,11 +64,27 @@
   function loadSave() {
     try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); return s; } catch (e) { return null; }
   }
-  function writeSave(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
+  function writeSave(s) {
+    try { s.savedAt = Date.now(); localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {}
+  }
 
   const save = Object.assign({
     caught: [], seenTutorial: false, day: 0.985, aquario: [], total: 0, firstTime: Date.now()
   }, loadSave() || {});
+
+  // o tempo real passou mesmo: cada 20 min fora = um dia de mar
+  (function avancaPeloMundo() {
+    const DAY_MS = 20 * 60 * 1000;
+    const ultimo = save.savedAt || save.firstTime;
+    const fora = Date.now() - ultimo;
+    if (fora > 60000) {
+      const dias = fora / DAY_MS;
+      save.day = ((save.day % 1) + dias) % 1;
+      save.diasFora = (save.diasFora || 0) + Math.floor(dias);
+      save.voltaDeLonge = Math.floor(dias) >= 1;
+    }
+    save.savedAt = Date.now();
+  })();
 
   /* ---------------- som: só natureza ---------------- */
   const Som = (() => {
@@ -332,7 +348,10 @@
       const [a, b] = s.depth;
       return depthZone >= a - 0.12 && depthZone <= b + 0.12;
     });
-    const weights = pool.map(s => STATE_WEIGHT[s.state] * (s.state === 'antigo' ? depthZone * 2.2 : 1));
+    // no pôr do sol impossível, tudo o que vem é raro
+    const fogo = Mar.fireActive ? 6 : 1;
+    const weights = pool.map(s => STATE_WEIGHT[s.state] * (s.state === 'antigo' ? depthZone * 2.2 : 1) *
+      (s.state === 'comum' ? 1 : fogo));
     let r = Math.random() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) return pool[i]; }
     return pool[pool.length - 1] || SPECIES[0];
@@ -602,6 +621,23 @@
       G.silenceUntil = performance.now() + 4000;
     }
 
+    // o pôr do sol que não existe: a cada 2-3 dias, no minuto do sol baixo
+    const hh = (Mar.day * 24) % 24;
+    const diaInt = Math.floor(Mar.dayTotal || 0);
+    if (G.fireDay !== diaInt) {
+      const diaDoFogo = (save.fireDay != null) ? save.fireDay : (diaInt + 2 + Math.floor(Math.random() * 2));
+      if (diaInt >= diaDoFogo && hh > 17.6 && hh < 18.5 && !Mar.fireActive) {
+        G.fireDay = diaInt;
+        save.fireDay = diaInt + 2 + Math.floor(Math.random() * 2);
+        writeSave(save);
+        Mar.fireSunset(true);
+        Som.shimmer(1);
+        say('O céu ficou de uma cor que não existe.', 5000);
+      } else if (Mar.fireActive && (hh > 18.9 || hh < 17.4)) {
+        Mar.fireSunset(false);
+      }
+    }
+
     // farol: acende uma vez por dia do jogo (8 s) e revela o ponto do peixe antigo
     const dayCount = Math.floor(Mar.dayTotal || 0);
     if (dayCount !== G._dayCount) {
@@ -687,6 +723,7 @@
     Som.splash(0.7); Som.creak(0.6);
     Mar.feel(1.4);
     if (Mar.presentFish) Mar.presentFish(sp);
+    checarPedidos(sp);
     showCatch(sp);
     maybeTalkNear(G.bobber && G.bobber.x != null ? G.bobber.x / Mar.size.w : Mar.size.boatX);
     hint('Solte no convés. Ele vai nadar no caderno.');
@@ -795,6 +832,12 @@
     $('intro').classList.remove('on');
     $('tutorial').querySelector('#btn-tutorial-ok').textContent = 'Voltar ao mar';
   });
+  $('btn-quadro').addEventListener('click', () => {
+    const cx = Mar.cabinX;
+    const perto = cx != null && Math.abs(Mar.boatX - cx) < 0.13;
+    if (!perto) { say('O quadro fica no cais, na cabana da margem.', 3200); return; }
+    if ($('quadro').classList.contains('on')) fecharQuadro(); else abrirQuadro();
+  });
   $('btn-note').addEventListener('click', openNotebook);
   $('btn-close-note').addEventListener('click', closeNotebook);
   $('scrim').addEventListener('click', closeNotebook);
@@ -890,6 +933,66 @@
     hint('O farol acendeu.', false);
   }
 
+  /* ---------------- o quadro de pedidos do cais ---------------- */
+  const PEDIDOS = [
+    { id: 'madeira',  bicho: 'castor',    pede: 'madeira',          quer: 'qualquer peixe grande',  premio: 'toldo',    texto: 'Um toldo contra a chuva' },
+    { id: 'claro',    bicho: 'garca',     pede: 'um peixe claro',    quer: 'brilhante',              premio: 'banco',    texto: 'Um banco de madeira melhor' },
+    { id: 'noite',    bicho: 'sapo',      pede: 'algo que só saia à noite', quer: 'antigo',         premio: 'lampiao',  texto: 'Um lampião maior' },
+  ];
+
+  function pedidosAtivos() {
+    const feitos = save.feitos || [];
+    return PEDIDOS.filter(p => !feitos.includes(p.id));
+  }
+
+  function abrirQuadro() {
+    const el = $('quadro');
+    if (!el) return;
+    const ativos = pedidosAtivos();
+    const feitos = save.feitos || [];
+    el.innerHTML = ativos.length
+      ? ativos.map(p => `<div class="papel" data-pedido="${p.id}">
+            <div class="quem">${p.bicho}</div>
+            <div class="oq">"${p.pede}"</div>
+            <div class="dica"></div>
+          </div>`).join('')
+      : `<div class="papel vazio"><div class="oq">Nada pendurado.<br><span class="dica">O quadro está vazio.</span></div></div>`;
+    el.classList.add('on');
+    if (feitos.length) setTimeout(() => hint(pedidosAtivos().length ? '' : ''), 10);
+  }
+
+  function fecharQuadro() {
+    const el = $('quadro');
+    if (el) el.classList.remove('on');
+  }
+
+  // cumprir um pedido pescando, do jeito que o bicho pediu
+  function checarPedidos(sp) {
+    const feitos = save.feitos || (save.feitos = []);
+    const ativos = pedidosAtivos();
+    ativos.forEach(p => {
+      let ok = false;
+      if (p.quer === 'brilhante') ok = sp.state === 'brilhante';
+      else if (p.quer === 'antigo') ok = sp.state === 'antigo';
+      else if (p.quer === 'qualquer peixe grande') ok = (sp.scale || 1) >= 1.25 || sp.state === 'enorme';
+      if (!ok) return;
+      feitos.push(p.id);
+      save.upgrades = save.upgrades || {};
+      save.upgrades[p.premio] = true;
+      writeSave(save);
+      if (Mar.setBoatUpgrades) Mar.setBoatUpgrades(save.upgrades);
+      setTimeout(() => {
+        const c = $('catch');
+        c.querySelector('b').innerHTML = watery(`${p.bicho} pegou o pedido e foi embora.`);
+        c.querySelector('span').textContent = p.texto;
+        c.classList.add('on', 'talk');
+        clearTimeout(talkTimer);
+        talkTimer = setTimeout(() => c.classList.remove('on', 'talk'), 6000);
+        Som.critter(p.bicho);
+      }, 1600);
+    });
+  }
+
   /* ---------------- as quatro varas ---------------- */
   const RODS = [
     { id: 'bambu',   name: 'vara de bambu',       need: 0,  reach: 0.62, splash: 0.35 },
@@ -942,6 +1045,8 @@
 
   /* ---------------- início ---------------- */
   Mar.init({ startDay: save.day });
+  Mar.setCabin(0.13);
+  if (save.upgrades && Mar.setBoatUpgrades) Mar.setBoatUpgrades(save.upgrades);
   syncCritters();
   syncLamp();
   Mar.onClock = (day) => {
@@ -955,6 +1060,13 @@
     const clockEl = $('clock');
     if (clockEl) clockEl.classList.toggle('hot', rara);
   };
+
+  // ficou fora muito tempo? o mar andou sem você
+  if (save.voltaDeLonge) {
+    save.voltaDeLonge = false;
+    const dias = save.diasFora || 1;
+    setTimeout(() => say(dias > 1 ? `Você ficou ${dias} dias fora. O mar andou.` : 'Você ficou um dia fora. O mar andou.', 5200), 6500);
+  }
 
   // abertura: água escura com uma estrela, e o barco surge
   Mar.beginOpening();

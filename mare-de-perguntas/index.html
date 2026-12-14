@@ -194,6 +194,24 @@
   .entry .wh { font-size: 10px; opacity: 0.42; margin-top: 3px; letter-spacing: 0.06em; }
   .ghosts { display: contents; }
   .entry.ghost { opacity: 0.42; }
+  #quadro {
+    position: fixed; inset: auto 0 96px 0; margin: 0 auto; width: min(760px, 92vw);
+    display: none; gap: 14px; z-index: 40; pointer-events: none;
+    font-family: inherit;
+  }
+  #quadro.on { display: flex; justify-content: center; flex-wrap: wrap; }
+  #quadro .papel {
+    pointer-events: auto; flex: 0 1 210px; padding: 14px 16px 12px;
+    background: linear-gradient(160deg, rgba(232,224,200,0.94), rgba(206,196,170,0.90));
+    color: #2c2a22; border-radius: 3px; transform: rotate(-1.2deg);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.35);
+  }
+  #quadro .papel:nth-child(2) { transform: rotate(0.9deg); }
+  #quadro .papel:nth-child(3) { transform: rotate(-0.5deg); }
+  #quadro .quem { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.55; }
+  #quadro .oq { font-size: 16px; line-height: 1.35; margin-top: 5px; font-style: italic; }
+  #quadro .dica { font-size: 11px; opacity: 0.5; margin-top: 8px; }
+  #quadro .papel.vazio { opacity: 0.7; text-align: center; }
   .catch.talk b { font-style: italic; letter-spacing: 0.01em; color: #f3fbf7; }
   .catch b { display: block; font-family: var(--serif); font-weight: 300; font-size: clamp(20px, 2.6vw, 30px); letter-spacing: 0.02em; }
   .catch span { display: block; margin-top: 6px; font-size: 10px; letter-spacing: 0.26em; text-transform: uppercase; color: var(--faint); }
@@ -226,6 +244,9 @@
     <div class="tools">
       <button class="tool" id="btn-note" title="Caderno de bordo" aria-label="Abrir o caderno">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H19"/><path d="M8 8h7M8 11.5h4"/></svg>
+      </button>
+      <button class="tool" id="btn-quadro" title="Pedidos no cais" aria-label="Ver os pedidos do cais">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h5M8 11.5h7M8 15h4"/></svg>
       </button>
       <button class="tool" id="btn-sound" title="Som" aria-label="Ligar ou desligar o som" aria-pressed="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.2L12 5.5v13L7.2 14.5H4z"/><path d="M16 9a4.2 4.2 0 0 1 0 6"/><path d="M18.6 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>

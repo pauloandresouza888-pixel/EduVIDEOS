@@ -201,3 +201,11 @@ trilha ambiente, e o que diferencia visualmente cada hora.
 118. Só o mar existe: nada fora dele.
 119. Sessões longas, de cerca de uma hora, com ritmo de travessia.
 120. O que mais importa: é bonito de mostrar para alguém.
+
+### Respostas da onda 20 — o cais e o tempo (121–126)
+121. Os pedidos ficam em papéis pregados num quadro de madeira no cais.
+122. A recompensa muda o barco para sempre (toldo, banco, lampião).
+123. Se você nunca cumprir, o pedido muda e o antigo vira registro no caderno.
+124. A cabana existe de verdade: dá para entrar, tem cama, mesa e janela.
+125. Uma vez a cada 2-3 dias, um pôr do sol de cor impossível; nesse minuto, tudo é raro.
+126. O tempo real avança o mar de verdade (cada 20 min fora = 1 dia).

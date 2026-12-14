@@ -62,18 +62,38 @@
     const k = smooth((d - stops[seg]) / (stops[seg + 1] - stops[seg]));
     const a = ANCHORS[keys[seg]], b = ANCHORS[keys[seg + 1]];
     const L = (x, y) => lerp(x, y, k);
+    const M = (x, y) => mix(x, y, k);
     return {
-      sky: [mix(a.sky[0], b.sky[0], k), mix(a.sky[1], b.sky[1], k), mix(a.sky[2], b.sky[2], k)],
-      sea: [mix(a.sea[0], b.sea[0], k), mix(a.sea[1], b.sea[1], k), mix(a.sea[2], b.sea[2], k)],
-      ink: mix(a.ink, b.ink, k),
-      glow: mix(a.glow, b.glow, k),
+      sky: [M(a.sky[0], b.sky[0]), M(a.sky[1], b.sky[1]), M(a.sky[2], b.sky[2])],
+      sea: [M(a.sea[0], b.sea[0]), M(a.sea[1], b.sea[1]), M(a.sea[2], b.sea[2])],
+      ink: M(a.ink, b.ink),
+      glow: M(a.glow, b.glow),
       glowA: L(a.glowA, b.glowA),
-      sun: mix(a.sun, b.sun, k),
+      sun: M(a.sun, b.sun),
       sunA: L(a.sunA, b.sunA),
       sunR: L(a.sunR, b.sunR),
       stars: L(a.stars, b.stars),
       mist: L(a.mist, b.mist),
     };
+  }
+
+  // o céu que não existe: laranja impossível, mar roxo, ilhas pretas
+  function fireClimate(c) {
+    const k = state.fireSky || 0;
+    if (k <= 0.001) return c;
+    const out = Object.assign({}, c);
+    // o alto do céu continua escuro: só o horizonte pega fogo
+    const kt = k * 0.55, km = k * 0.85;
+    out.sky = [mix(c.sky[0], [72, 40, 74], kt), mix(c.sky[1], [206, 96, 76], km), mix(c.sky[2], [248, 150, 78], k)];
+    out.sea = [mix(c.sea[0], [64, 32, 84], k), mix(c.sea[1], [96, 44, 92], km), mix(c.sea[2], [44, 22, 58], k)];
+    out.ink = mix(c.ink, [26, 12, 22], k);
+    out.glow = mix(c.glow, [255, 176, 110], k);
+    out.glowA = lerp(c.glowA, 1.15, k);
+    out.sun = mix(c.sun, [255, 150, 80], k);
+    out.sunR = lerp(c.sunR, 1.55, k);
+    out.stars = lerp(c.stars, 0.05, k);
+    out.mist = lerp(c.mist || 0, 0.35, k);
+    return out;
   }
 
   const state = {
@@ -88,6 +108,7 @@
     bobber: null, dive: null, critters: null, beacon: 0, beaconDay: -1, dayTotal: 0, lamp: 0, lampK: 0, shadows: [], flock: null,
     weight: 0, weightK: 0, vx: 0, tiltExtra: 0, present: null, opening: 0, whale: null,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
+    finalWord: null, fireSky: 0, cabin: null, boatUpgrades: {},
   };
 
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -275,6 +296,90 @@
   // a maré: sobe e desce duas vezes por dia (0 = baixa, 1 = alta)
   function tideAt() {
     return 0.5 + 0.5 * Math.sin((state.day - 0.1) * Math.PI * 4);
+  }
+
+  // a cabana da margem: madeira, lampião aceso e a porta aberta
+  function drawCabin(c) {
+    const cb = state.cabin;
+    if (!cb) return;
+    const w = W(), h = H();
+    const x = cb.x * w;
+    const base = horizon + 1;
+    const s0 = Math.min(w, h) * 0.055;
+
+    ctx.save();
+    ctx.globalAlpha = clamp(0.55 + c.stars * 0.25, 0, 1);
+    // sombra/pontilhado na água
+    ctx.fillStyle = 'rgba(6,14,18,0.20)';
+    ctx.beginPath();
+    ctx.ellipse(x, base + s0 * 0.12, s0 * 1.5, s0 * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // corpo de madeira
+    const wood = mix([104, 82, 60], c.ink, 0.32);
+    ctx.fillStyle = rgb(wood);
+    ctx.beginPath();
+    ctx.moveTo(x - s0, base);
+    ctx.lineTo(x - s0 * 0.92, base - s0 * 0.95);
+    ctx.lineTo(x + s0 * 0.92, base - s0 * 0.95);
+    ctx.lineTo(x + s0, base);
+    ctx.closePath();
+    ctx.fill();
+
+    // telhado inclinado, com beiral
+    ctx.fillStyle = rgb(mix([74, 58, 44], c.ink, 0.35));
+    ctx.beginPath();
+    ctx.moveTo(x - s0 * 1.16, base - s0 * 0.88);
+    ctx.lineTo(x - s0 * 0.10, base - s0 * 1.42);
+    ctx.lineTo(x + s0 * 1.12, base - s0 * 0.86);
+    ctx.lineTo(x + s0 * 0.86, base - s0 * 0.80);
+    ctx.lineTo(x - s0 * 0.06, base - s0 * 1.32);
+    ctx.lineTo(x - s0 * 0.94, base - s0 * 0.84);
+    ctx.closePath();
+    ctx.fill();
+
+    // porta aberta: um retângulo escuro com a luz de dentro
+    const doorW = s0 * 0.42;
+    const doorH = s0 * 0.62;
+    ctx.fillStyle = 'rgba(10,14,18,0.86)';
+    ctx.fillRect(x - doorW * 1.5, base - doorH, doorW, doorH);
+    const inside = ctx.createLinearGradient(x - doorW * 1.5, base, x - doorW * 0.5, base - doorH);
+    inside.addColorStop(0, 'rgba(255,196,120,0.55)');
+    inside.addColorStop(1, 'rgba(255,170,96,0.06)');
+    ctx.fillStyle = inside;
+    ctx.fillRect(x - doorW * 1.5, base - doorH, doorW, doorH);
+
+    // janela quadrada, acesa
+    ctx.fillStyle = 'rgba(255,206,140,0.78)';
+    ctx.fillRect(x + s0 * 0.30, base - s0 * 0.72, s0 * 0.26, s0 * 0.24);
+    ctx.strokeStyle = rgb(c.ink, 0.5);
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(x + s0 * 0.30, base - s0 * 0.72, s0 * 0.26, s0 * 0.24);
+    ctx.beginPath();
+    ctx.moveTo(x + s0 * 0.43, base - s0 * 0.72);
+    ctx.lineTo(x + s0 * 0.43, base - s0 * 0.48);
+    ctx.stroke();
+
+    // lampião pendurado ao lado da porta
+    const lx = x - s0 * 1.72, ly = base - s0 * 0.80;
+    ctx.strokeStyle = rgb(c.ink, 0.6);
+    ctx.beginPath(); ctx.moveTo(lx, ly - s0 * 0.16); ctx.lineTo(lx, ly); ctx.stroke();
+    const halo = ctx.createRadialGradient(lx, ly, 0, lx, ly, s0 * 1.5);
+    halo.addColorStop(0, 'rgba(255,198,120,0.34)');
+    halo.addColorStop(1, 'rgba(255,198,120,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(lx, ly, s0 * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,214,150,0.95)';
+    ctx.beginPath(); ctx.arc(lx, ly, s0 * 0.06, 0, Math.PI * 2); ctx.fill();
+
+    // caminho de tábuas até a água
+    ctx.strokeStyle = rgb(mix([96, 82, 66], c.ink, 0.4), 0.7);
+    ctx.lineWidth = Math.max(1, s0 * 0.045);
+    ctx.beginPath();
+    ctx.moveTo(x - s0 * 0.6, base + s0 * 0.02);
+    ctx.lineTo(x - s0 * 1.1, base + s0 * 0.16);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawIslands(c) {
@@ -741,6 +846,37 @@
     ctx.moveTo(8, 2);
     ctx.lineTo(8, -74);
     ctx.stroke();
+
+    // o que as missões deixaram no barco, e fica
+    const up = state.boatUpgrades || {};
+    if (up.toldo) {
+      ctx.strokeStyle = rgb(c.ink, 0.42);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-30, -26); ctx.lineTo(-30, -54);
+      ctx.moveTo(-6, -24); ctx.lineTo(-6, -52);
+      ctx.stroke();
+      ctx.fillStyle = rgb(mix([156, 140, 112], c.ink, 0.28), 0.9);
+      ctx.beginPath();
+      ctx.moveTo(-34, -54);
+      ctx.quadraticCurveTo(-16, -62, -2, -52);
+      ctx.quadraticCurveTo(-16, -48, -34, -50);
+      ctx.fill();
+    }
+    if (up.banco) {
+      ctx.fillStyle = rgb(mix([146, 116, 82], c.ink, 0.24));
+      ctx.fillRect(-24, -22, 26, 3.4);
+      ctx.fillStyle = rgb(mix([120, 94, 66], c.ink, 0.28));
+      ctx.fillRect(-22, -19, 2.4, 9);
+      ctx.fillRect(-3, -19, 2.4, 9);
+    }
+    if (up.lampiao) {
+      const lg = ctx.createRadialGradient(30, -12, 0, 30, -12, 34);
+      lg.addColorStop(0, 'rgba(255,200,130,0.45)');
+      lg.addColorStop(1, 'rgba(255,200,130,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.arc(30, -12, 34, 0, Math.PI * 2); ctx.fill();
+    }
 
     // estações: o barco se fecha no frio e se abre no calor
     const season = Math.sin(((state.dayTotal || 0) + state.day) * Math.PI * 0.5);
@@ -1618,6 +1754,9 @@
     state.weightK += ((state.weight || 0) - state.weightK) * Math.min(1, dt * 2.4);
     if (state.opening > 0) state.opening = Math.max(0, state.opening - dt * 0.16);
 
+    // o pôr do sol impossível dura um minuto de mar
+    if (state.fireSky > 0) state.fireSky = Math.max(0, state.fireSky - dt * 0.20);
+
     if (state.finalWord) {
       state.finalWord.t += dt;
       if (state.finalWord.t > state.finalWord.dur + 1) state.finalWord = null;
@@ -1696,12 +1835,13 @@
     state.last = now;
     update(dt);
 
-    const c = climate();
+    const c = fireClimate(climate());
     horizon = Math.round(H() * 0.47);
     ctx.clearRect(0, 0, W(), H());
     drawSky(c);
     drawWater(c);
     drawIslands(c);
+    drawCabin(c);
     drawLighthouse(c);
     drawCritters(c);
     drawWake(c);
@@ -1831,6 +1971,12 @@
     setWeight(k) { state.weight = clamp(k, 0, 1); },
     beginOpening(sec = 6) { state.opening = 1; },
     finalWord(text = 'o mar continua', dur = 3.4) { state.finalWord = { t: 0, dur, text }; },
+    fireSunset(on) { state.fireSky = on ? 1 : 0; },
+    climateNow() { return fireClimate(climate()); },
+    setBoatUpgrades(u) { state.boatUpgrades = u || {}; },
+    setCabin(x) { state.cabin = x == null ? null : { x }; },
+    get cabinX() { return state.cabin ? state.cabin.x : null; },
+    get fireActive() { return state.fireSky > 0.05; },
     showWhale() {
       state.whale = { t: 0, dur: 22, dir: Math.random() > 0.5 ? 1 : -1 };
     },
