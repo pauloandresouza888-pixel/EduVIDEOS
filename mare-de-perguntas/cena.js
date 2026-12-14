@@ -1971,10 +1971,29 @@
     ctx.restore();
   }
 
+  // nada que quebre dentro de um quadro pode matar o desenho
+  function guardarErro(e) {
+    try {
+      if (!state.errors) state.errors = [];
+      state.errors.push(String(e && e.stack || e));
+      if (state.errors.length > 8) state.errors.shift();
+      if (window.console) console.error('[Maré] erro no quadro:', e);
+    } catch (_) {}
+  }
+
   function frame(now) {
+    try {
+      frameBody(now);
+    } catch (e) {
+      guardarErro(e);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function frameBody(now) {
     const dt = Math.min(0.05, (now - (state.last || now)) / 1000);
     state.last = now;
-    update(dt);
+    try { update(dt); } catch (e) { guardarErro(e); }
 
     // o mar chega de longe: um respiro antes de recomeçar
     if (state.introZoom > 0) {
@@ -2027,10 +2046,10 @@
     const nowMs = now;
     if (nowMs - lastClock > 250) {
       lastClock = nowMs;
-      if (window.Mar && window.Mar.onClock) window.Mar.onClock(state.day);
+      if (window.Mar && window.Mar.onClock) {
+        try { window.Mar.onClock(state.day); } catch (e) { guardarErro(e); }
+      }
     }
-
-    requestAnimationFrame(frame);
   }
 
   /* ---------- api ---------- */
@@ -2058,6 +2077,7 @@
       window.addEventListener('resize', resize, { passive: true });
       requestAnimationFrame(frame);
     },
+    get errors() { return state.errors || []; },
     get day() { return state.day; },
     get dayTotal() { return state.dayTotal; },
     setDay(d) { state.day = ((d % 1) + 1) % 1; },

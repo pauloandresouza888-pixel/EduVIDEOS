@@ -1053,6 +1053,27 @@
     });
   }
 
+  // a capivara escreve uma palavra por noite na areia, na língua da água
+  const PALAVRAS_AREIA = [
+    { saida: 'a-a-água', legenda: 'água' },
+    { saida: 'ma-a-ar', legenda: 'mar' },
+    { saida: 'o-o-obra', legenda: 'obra' },
+    { saida: 'es-e-espera', legenda: 'espera' },
+    { saida: 'fô-fô-folego', legenda: 'fôlego' },
+    { saida: 'lu-u-a', legenda: 'lua' },
+  ];
+  function escreverNaAreia() {
+    const dia = Math.floor(Mar.dayTotal || 0);
+    if (G._areiaDia === dia) return;
+    const h = Mar.hourName();
+    if (h !== 'madrugada' && h !== 'noite') return;
+    G._areiaDia = dia;
+    const w = PALAVRAS_AREIA[dia % PALAVRAS_AREIA.length];
+    save.areia = { saida: w.saida, legenda: w.legenda, dia };
+    writeSave(save);
+    if (Mar.setSandWord) Mar.setSandWord(w.saida);
+  }
+
   /* ---------------- as quatro varas ---------------- */
   const RODS = [
     { id: 'bambu',   name: 'vara de bambu',       need: 0,  reach: 0.62, splash: 0.35 },
