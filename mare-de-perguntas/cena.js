@@ -85,7 +85,7 @@
     nibble: 0,
     lights: [], fish: [], stars: [], petals: [], ripples: [],
     last: 0, hiddenAt: 0, ear: 0,
-    bobber: null, dive: null,
+    bobber: null, dive: null, critters: null,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
   };
 
@@ -190,9 +190,6 @@
       ctx.fillStyle = ng;
       ctx.fillRect(0, y - h, W(), h * 2);
     }
-
-    drawIslands(c);
-    drawLighthouse(c);
 
     // névoa do horizonte: é ela que costura céu e mar
     const hz = ctx.createLinearGradient(0, horizon - H() * 0.16, 0, horizon + 2);
@@ -308,6 +305,127 @@
       ctx.beginPath();
       ctx.ellipse(x, base + 3, w * 0.85, 2.4, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  // os quatro bichos das ilhas: silhuetas fortes, um gesto cada
+  function drawCritters(c) {
+    const list = state.critters;
+    if (!list || !list.length) return;
+    const tone = mix(mix([16, 22, 26], c.ink, 0.06), c.glow, 0.10);
+    const rim = mix(c.ink, c.glow, 0.55);
+
+    list.forEach(cr => {
+      const x = (cr.x != null ? cr.x : 0.5) * W();
+      const base = horizon + 3;
+      const u = Math.min(W(), H()) * 0.0019 * (cr.scale || 1); // unidade de desenho
+      const t = state.t + (cr.ph || 0);
+
+      ctx.save();
+      ctx.translate(x, base);
+      ctx.globalAlpha = clamp(cr.alpha == null ? 1 : cr.alpha, 0, 1);
+
+      if (!cr.awake) {
+        // dormindo: só um vulto baixinho e a respiração
+        const br = Math.sin(t * 0.8) * 0.4 + 0.6;
+        ctx.fillStyle = rgb(tone, 0.55);
+        ctx.beginPath();
+        ctx.ellipse(0, -u * 2, u * 9, u * (3 + br), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = rgb(rim);
+        ctx.beginPath(); ctx.arc(u * 7, -u * 5, u * 0.9, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        return;
+      }
+
+      if (cr.kind === 'castor') {
+        // corpo redondo + rabo largo batendo na pedra
+        ctx.fillStyle = rgb(tone);
+        ctx.beginPath(); ctx.ellipse(-u * 2, -u * 8, u * 9, u * 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(u * 4, -u * 15, u * 5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(u * 8, -u * 14, u * 3.4, u * 2.4, 0, 0, Math.PI * 2); ctx.fill();
+        // orelhas
+        ctx.beginPath(); ctx.arc(u * 2.4, -u * 19, u * 1.6, 0, Math.PI * 2); ctx.fill();
+        // rabo
+        const wag = Math.sin(t * 2.2) * u * 1.2;
+        ctx.beginPath();
+        ctx.ellipse(-u * 12, -u * 2 + wag * 0.3, u * 6, u * 2.2, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        // olho
+        ctx.fillStyle = rgb(rim, 0.9);
+        ctx.beginPath(); ctx.arc(u * 6, -u * 16, u * 0.9, 0, Math.PI * 2); ctx.fill();
+      }
+
+      if (cr.kind === 'garca') {
+        // pernas finas, corpo compacto, pescoço comprido imóvel
+        ctx.strokeStyle = rgb(tone); ctx.lineWidth = u * 1.2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-u * 1, 0); ctx.lineTo(-u * 1, -u * 12); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(u * 2, 0); ctx.lineTo(u * 2, -u * 12); ctx.stroke();
+        ctx.fillStyle = rgb(tone);
+        ctx.beginPath(); ctx.ellipse(0, -u * 16, u * 7, u * 5, -0.15, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(u * 3, -u * 19);
+        ctx.quadraticCurveTo(u * 9, -u * 26, u * 6, -u * 33);
+        ctx.lineTo(u * 8, -u * 33);
+        ctx.quadraticCurveTo(u * 12, -u * 25, u * 6, -u * 18);
+        ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.arc(u * 8.4, -u * 34.5, u * 2.4, 0, Math.PI * 2); ctx.fill();
+        // bico
+        ctx.beginPath();
+        ctx.moveTo(u * 10.4, -u * 34.6);
+        ctx.lineTo(u * 17, -u * 33.4);
+        ctx.lineTo(u * 10.2, -u * 32.6);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = rgb(rim, 0.9);
+        ctx.beginPath(); ctx.arc(u * 9, -u * 35, u * 0.7, 0, Math.PI * 2); ctx.fill();
+      }
+
+      if (cr.kind === 'sapo') {
+        // redondo, agachado, olhos grandes, papo pulsando
+        const puff = 1 + Math.sin(t * 3.2) * 0.08;
+        ctx.fillStyle = rgb(tone);
+        ctx.beginPath(); ctx.ellipse(0, -u * 5, u * 8 * puff, u * 5 * puff, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(u * 5, -u * 9, u * 4.4, u * 3.4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(u * 4, -u * 12, u * 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(u * 8, -u * 11.6, u * 1.7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = rgb(rim, 0.95);
+        ctx.beginPath(); ctx.arc(u * 4, -u * 12.2, u * 0.9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(u * 8, -u * 11.8, u * 0.85, 0, Math.PI * 2); ctx.fill();
+        // patas
+        ctx.fillStyle = rgb(tone);
+        ctx.beginPath(); ctx.ellipse(-u * 6, -u * 1, u * 3, u * 1.6, -0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(u * 5, -u * 1, u * 3, u * 1.6, 0.2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      if (cr.kind === 'tartaruga') {
+        // casco como um seixo grande, pescoço saindo devagar
+        ctx.fillStyle = rgb(tone);
+        ctx.beginPath();
+        ctx.ellipse(0, -u * 5, u * 11, u * 5.4, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, -u * 4.4, u * 11, u * 1.5, 0, 0, Math.PI * 2); ctx.fill();
+        // pescoço e cabeça
+        const nod = Math.sin(t * 0.9) * u * 0.8;
+        ctx.strokeStyle = rgb(tone); ctx.lineWidth = u * 2.2; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(u * 9, -u * 6);
+        ctx.quadraticCurveTo(u * 15, -u * 9 + nod, u * 17, -u * 12 + nod);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(u * 17.4, -u * 12.6 + nod, u * 2.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = rgb(rim, 0.85);
+        ctx.beginPath(); ctx.arc(u * 18, -u * 13.2 + nod, u * 0.8, 0, Math.PI * 2); ctx.fill();
+        // rachaduras do casco
+        ctx.strokeStyle = rgb(tone, 0.5); ctx.lineWidth = u * 0.5;
+        for (let i = -2; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * u * 3.4, -u * 9.6);
+          ctx.quadraticCurveTo(i * u * 3.6 + 1, -u * 6, i * u * 3.2, -u * 3);
+          ctx.stroke();
+        }
+      }
+
       ctx.restore();
     });
   }
@@ -430,8 +548,8 @@
 
     // profundidade de campo: o mar se dissolve em névoa perto do horizonte
     const dof = ctx.createLinearGradient(0, horizon - 6, 0, horizon + depth * 0.30);
-    dof.addColorStop(0, rgb(mix(c.sky[2], c.ink, 0.55), 0.55 * c.mist));
-    dof.addColorStop(0.35, rgb(mix(c.sky[2], c.ink, 0.45), 0.22 * c.mist));
+    dof.addColorStop(0, rgb(mix(c.sky[2], c.ink, 0.40), 0.30 * c.mist));
+    dof.addColorStop(0.35, rgb(mix(c.sky[2], c.ink, 0.35), 0.11 * c.mist));
     dof.addColorStop(1, rgb(c.ink, 0));
     ctx.fillStyle = dof;
     ctx.fillRect(0, horizon - 6, w, depth * 0.30);
@@ -447,8 +565,8 @@
 
   // espuma na proa e rastro atrás do barco
   function drawWake(c) {
-    const w = W(), h = H();
-    const scale = clamp(Math.min(w, h) / 620, 0.72, 1.9);
+    const w = W(), hh = H();
+    const scale = clamp(Math.min(w, hh) / 620, 0.72, 1.9);
     const moving = Math.abs(state.boatTarget - state.boatX) > 0.004;
     const cx = state.boatX * w;
     const y = horizon + 16;
@@ -1076,9 +1194,13 @@
     update(dt);
 
     const c = climate();
+    horizon = Math.round(H() * 0.47);
     ctx.clearRect(0, 0, W(), H());
     drawSky(c);
     drawWater(c);
+    drawIslands(c);
+    drawLighthouse(c);
+    drawCritters(c);
     drawWake(c);
     drawLeviathan(c);
     drawDive(c);
@@ -1194,6 +1316,8 @@
       state.dist = 1 - k * 0.35;
     },
     get islands() { return state.islands; },
+    setCritters(list) { state.critters = list; },
+    addCritter(cr) { (state.critters = state.critters || []).push(cr); },
     get size() { return { w: W(), h: H(), horizon, boatX: state.boatX }; },
   };
 })();

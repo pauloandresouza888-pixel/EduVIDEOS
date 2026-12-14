@@ -97,3 +97,15 @@ Ondas de 6 perguntas. Cada resposta vira especificação de produção.
 46. Mundo: arquipélago de 7–8 ilhotas na névoa, cada uma com peixe e bicho.
 47. Efeito coração: **névoa com profundidade de campo** — perto nítido, longe dissolvido.
 48. O mar reage: balanço do barco + rastro/espuma + círculos — nessa prioridade.
+
+### Respostas da onda 8 — ilhas e bichos
+49. 4 ilhas habitadas (uma por bicho) + 4 vazias, só pedra e vento.
+50. Segredos: o caderno registra hora e tipo de água; o jogador deduz.
+51. Bichos aparecem sempre, mas **dormem** em certas horas (chegar na hora errada = encontrar alguém dormindo).
+52. Falar: basta chegar perto; o bicho vem até o barco.
+53. Desenho: silhuetas fortes, cada uma com um gesto (rabo do castor, pescoço da garça, papo do sapo, casco da tartaruga).
+54. Recompensa: muda o barco ou o mapa (remendo, ponto de pesca, objeto, caminho do peixe antigo).
+
+### Implementado
+- `drawCritters` na cena: 4 silhuetas + versão dormindo (vulto com respiração).
+- `syncCritters()` no jogo: cada bicho acorda/dorme pela hora do dia.

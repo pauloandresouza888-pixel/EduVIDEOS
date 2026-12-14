@@ -539,12 +539,35 @@
     if (e.key === 'n' || e.key === 'N') openNotebook();
   });
 
+  /* ---------------- os bichos das ilhas ---------------- */
+  const CRITTERS = [
+    { kind: 'castor',    x: 0.13, hours: ['manhã','meio-dia'],  asleep: ['noite','madrugada'] },
+    { kind: 'garca',     x: 0.33, hours: ['tarde','pôr do sol'], asleep: ['madrugada'] },
+    { kind: 'sapo',      x: 0.62, hours: ['noite','madrugada'], asleep: ['manhã','meio-dia'] },
+    { kind: 'tartaruga', x: 0.86, hours: ['primeira luz','crepúsculo'], asleep: [] },
+  ];
+
+  function syncCritters() {
+    const hour = Mar.hourName();
+    const list = CRITTERS.map((c, i) => ({
+      kind: c.kind,
+      x: c.x,
+      awake: c.hours.includes(hour),
+      scale: 1,
+      ph: i * 1.7,
+    }));
+    Mar.setCritters(list);
+  }
+
   /* ---------------- início ---------------- */
   Mar.init({ startDay: save.day });
+  syncCritters();
   Mar.onClock = (day) => {
     save.day = day;
     updateHUD();
     if (window.Som) Som.setWind(clamp(Math.sin((day - 0.25) * Math.PI * 2) * 0.5 + 0.5, 0, 1));
+    const h = Mar.hourName();
+    if (h !== G._hour) { G._hour = h; syncCritters(); }
   };
 
   if (save.caught.length) {
