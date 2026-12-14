@@ -125,3 +125,19 @@ Ondas de 6 perguntas. Cada resposta vira especificação de produção.
 64. Castor: um lampião na proa que revela as sombras dos peixes à noite.
 65. Tartaruga: uma dica de hora por dia, uma só.
 66. O fim da conversa nunca se sabe: falas repetem com variações.
+
+### Respostas da onda 11 — começo e fim
+67. Começa de madrugada, no escuro, sem tela de título, sem explicação.
+68. Não termina: é um lugar, não uma campanha.
+69. Última imagem: uma frase pequena no canto ("o mar continua") e o jogo segue.
+70. Fim: os créditos aparecem escritos na água por 3 s e somem com a onda.
+71. Aprende: pergaminho ilustrado de quatro desenhos, uma vez só.
+72. Sair no meio: o peixe foge, e nada mais se perde.
+
+### Respostas da onda 12 — ritmo, caderno, clima
+73. Som é metade da experiência (o pergaminho avisa uma vez).
+74. O jogo nunca apressa: nada de cronômetro.
+75. Interface: tudo macio — arredondado, sem bordas duras.
+76. Caderno: desenhos de contorno à mão, traço trêmulo.
+77. Evento: passa um bando de pássaros e tudo silencia por 3 s.
+78. O jogador fica melhor: a vara melhora com itens do castor e alcança mais fundo.

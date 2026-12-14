@@ -272,6 +272,61 @@
   }
 
   /* ---------------- desenho do peixe e do caderno ---------------- */
+  // desenho de contorno à mão: um traço que treme, como no caderno de campo
+  function drawSketch(ctx, sp, w, h, t) {
+    const b = sp.body;
+    const cx = w * 0.40, cy = h * 0.52;
+    const L = w * 0.30, Hh = h * 0.26 * (0.55 + b.body * 0.7);
+    const wob = (seed) => Math.sin((t + seed) / 900) * 0.6;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(234,243,242,0.82)';
+    ctx.lineWidth = 0.9;
+    ctx.lineJoin = 'round';
+
+    // corpo, feito de dois arcos desencontrados (como à mão)
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + wob(0), L, Hh, 0, 0.2, Math.PI * 1.85);
+    ctx.stroke();
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + wob(300), L * 1.02, Hh * 0.99, 0, Math.PI * 0.1, Math.PI * 1.75);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // cauda
+    ctx.beginPath();
+    ctx.moveTo(cx - L * 0.95, cy);
+    if (b.tail === 'fork') {
+      ctx.lineTo(cx - L * 1.7, cy - Hh * 0.8);
+      ctx.moveTo(cx - L * 0.95, cy);
+      ctx.lineTo(cx - L * 1.7, cy + Hh * 0.8);
+    } else if (b.tail === 'long') {
+      ctx.quadraticCurveTo(cx - L * 2, cy - Hh * 0.3, cx - L * 2.3, cy + Hh * 0.6);
+    } else {
+      ctx.quadraticCurveTo(cx - L * 1.8, cy - Hh, cx - L * 1.9, cy + Hh);
+    }
+    ctx.stroke();
+
+    // nadadeira
+    if (b.fin > 0.3) {
+      ctx.beginPath();
+      ctx.moveTo(cx - L * 0.1, cy - Hh * 0.8);
+      ctx.quadraticCurveTo(cx + L * 0.2, cy - Hh * (1 + b.fin * 0.6), cx + L * 0.45, cy - Hh * 0.75);
+      ctx.stroke();
+    }
+
+    // olho: um ponto e um risco
+    ctx.beginPath();
+    ctx.arc(cx + L * 0.6, cy - Hh * 0.12, 0.9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + L * 0.68, cy - Hh * 0.16);
+    ctx.lineTo(cx + L * 0.78, cy - Hh * 0.2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawIcon(ctx, sp, w, h, t) {
     const b = sp.body;
     const cx = w * 0.42, cy = h * 0.5;
@@ -331,7 +386,7 @@
         if (!sp) return;
         const c = cv.getContext('2d');
         c.scale(2, 2);
-        drawIcon(c, sp, 54, 34, performance.now());
+        drawSketch(c, sp, 54, 34, performance.now());
       });
     }
     $('drawer').classList.add('on');
@@ -401,6 +456,15 @@
     const targetFocus = nearPhases[G.phase] != null ? nearPhases[G.phase] : 0;
     G.focus = (G.focus == null ? 0 : G.focus) + (targetFocus - (G.focus || 0)) * 0.045;
     Mar.setFocus(G.focus);
+
+    // bando de pássaros: uma vez por sessão, e o mundo fica quieto
+    if (!G._flockDone && performance.now() - G.startedAt > 45000 && performance.now() - G.startedAt < 46000) {
+      G._flockDone = true;
+      Mar.startFlock();
+      Som.creak(0.6);
+      hint('Um bando atravessa o céu. Fique quieto.', false);
+      G.silenceUntil = performance.now() + 4000;
+    }
 
     // farol: acende uma vez por dia do jogo (8 s) e revela o ponto do peixe antigo
     const dayCount = Math.floor(Mar.dayTotal || 0);

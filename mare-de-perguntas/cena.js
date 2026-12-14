@@ -85,7 +85,7 @@
     nibble: 0,
     lights: [], fish: [], stars: [], petals: [], ripples: [],
     last: 0, hiddenAt: 0, ear: 0,
-    bobber: null, dive: null, critters: null, beacon: 0, beaconDay: -1, dayTotal: 0, lamp: 0, lampK: 0, shadows: [],
+    bobber: null, dive: null, critters: null, beacon: 0, beaconDay: -1, dayTotal: 0, lamp: 0, lampK: 0, shadows: [], flock: null,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
   };
 
@@ -985,6 +985,36 @@
   }
 
   // sombras de peixes que passam fundo: só o lampião as revela
+  // um bando atravessa o céu: quando passa, o mundo inteiro fica quieto
+  function drawFlock(c) {
+    const fl = state.flock;
+    if (!fl) return;
+    fl.t += 0.016;
+    if (fl.t > fl.dur) { state.flock = null; return; }
+    const k = fl.t / fl.dur;
+    const fade = Math.min(1, k * 6) * Math.min(1, (1 - k) * 6);
+    const baseX = (fl.dir > 0 ? -0.1 + k * 1.2 : 1.1 - k * 1.2) * W();
+    const baseY = fl.y * H();
+
+    ctx.save();
+    ctx.globalAlpha = 0.55 * fade;
+    ctx.strokeStyle = rgb(mix(c.ink, [10, 16, 20], 0.55));
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    fl.birds.forEach((b, i) => {
+      const x = baseX + b.dx * W() * 0.05 + Math.sin(state.t * 0.8 + i) * 3;
+      const y = baseY + b.dy * H() * 0.05 + Math.cos(state.t * 0.6 + i * 1.3) * 2.5;
+      const flap = Math.sin(state.t * 5 + i * 1.7) * 3.2;
+      const sz = 4.5 + b.sz * 3;
+      ctx.beginPath();
+      ctx.moveTo(x - sz, y + flap * 0.4);
+      ctx.quadraticCurveTo(x - sz * 0.4, y - sz * 0.5 - flap * 0.4, x, y);
+      ctx.quadraticCurveTo(x + sz * 0.4, y - sz * 0.5 - flap * 0.4, x + sz, y + flap * 0.4);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
   function drawShadows(c) {
     const k = state.lampK;
     if (k < 0.02) return;
@@ -1316,6 +1346,7 @@
     drawLeviathan(c);
     drawDive(c);
     drawShadows(c);
+    drawFlock(c);
     drawLights(c);
     drawFish();
     drawBoat(c);
@@ -1432,6 +1463,13 @@
     setCritters(list) { state.critters = list; },
     setBeacon(k) { state.beacon = clamp(k, 0, 1); },
     setLamp(v) { state.lamp = !!v; },
+    startFlock() {
+      state.flock = {
+        t: 0, dur: 16, y: rand(0.1, 0.26), dir: Math.random() > 0.5 ? 1 : -1,
+        birds: Array.from({ length: 7 }, () => ({ dx: rand(-1, 1), dy: rand(-0.6, 0.6), sz: Math.random() })),
+      };
+    },
+    get flockActive() { return !!state.flock; },
     get lamp() { return !!state.lamp; },
     get tide() { return tideAt(); },
     addCritter(cr) { (state.critters = state.critters || []).push(cr); },
