@@ -180,7 +180,7 @@
 
   function updateHUD() {
     $('fishcount').textContent = `${save.total} ${save.total === 1 ? 'peixe' : 'peixes'}`;
-    $('hourTag').textContent = Mar.hourName();
+    $('hourTag').textContent = `${Mar.hourName()} · ${currentRod().name}`;
     $('clock').textContent = `${Mar.hourName()} · ${Mar.clockText()}`;
     const d = clamp(G.phase === 'diving' ? 0.15 + G.depth * 0.85 : 0.5, 0.02, 0.98);
     document.getElementById('depthDot').style.left = `${Math.round(d * 100)}%`;
@@ -207,7 +207,13 @@
     const size = Mar.size;
     const bx = size.boatX;
     const startY = size.horizon + 26;
-    const dist = clamp((y - startY) / (size.h - startY), 0, 1);
+    const rod = currentRod();
+    const rawDist = clamp((y - startY) / (size.h - startY), 0, 1);
+    const dist = Math.min(rawDist, rod.reach);
+    if (rawDist > rod.reach + 0.03) {
+      hint(`A ${rod.name} não alcança tão longe. O castor pode te dar uma melhor.`, false);
+    }
+    Som.splash(rod.splash);
     // quanto mais longe, mais fundo (e mais longe do barco)
     const depthZone = clamp(dist, 0, 1);
     G.phase = 'flying';
@@ -528,6 +534,14 @@
     G.lastCatch = sp;
     save.total += 1;
     if (!save.caught.includes(sp.id)) save.caught.push(sp.id);
+    const antes = save._rodId;
+    const agora = currentRod().id;
+    if (agora !== antes) {
+      save._rodId = agora;
+      writeSave(save);
+      if (antes) setTimeout(() => hint(`Agora você pesca com a ${currentRod().name}.`), 1200);
+    }
+
     if (save.total === 3) setTimeout(() => {
       speak('castor', 0.13);
       syncLamp();
@@ -718,6 +732,19 @@
     hint('O farol acendeu.', false);
   }
 
+  /* ---------------- as quatro varas ---------------- */
+  const RODS = [
+    { id: 'bambu',   name: 'vara de bambu',       need: 0,  reach: 0.62, splash: 0.35 },
+    { id: 'nailon',  name: 'vara com linha de náilon', need: 5, reach: 0.78, splash: 0.45 },
+    { id: 'castor',  name: 'vara do castor',      need: 12, reach: 0.90, splash: 0.55 },
+    { id: 'osso',    name: 'vara de osso da tartaruga', need: 20, reach: 1.0, splash: 0.62 },
+  ];
+  function currentRod() {
+    let rod = RODS[0];
+    RODS.forEach(r => { if (save.caught.length >= r.need) rod = r; });
+    return rod;
+  }
+
   /* ---------------- os bichos das ilhas ---------------- */
   const CRITTERS = [
     { kind: 'castor',    x: 0.13, hours: ['manhã','meio-dia'],  asleep: ['noite','madrugada'] },
@@ -754,6 +781,10 @@
     if (window.Som) Som.setWind(clamp(Math.sin((day - 0.25) * Math.PI * 2) * 0.5 + 0.5, 0, 1));
     const h = Mar.hourName();
     if (h !== G._hour) { G._hour = h; syncCritters(); }
+    // segredo: o relógio fica dourado nas horas em que o peixe antigo aparece
+    const rara = (h === 'noite' || h === 'madrugada');
+    const clockEl = $('clock');
+    if (clockEl) clockEl.classList.toggle('hot', rara);
   };
 
   // começa direto no mar, de madrugada, sem tela de título
