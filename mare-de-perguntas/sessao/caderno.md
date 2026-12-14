@@ -89,3 +89,11 @@ Ondas de 6 perguntas. Cada resposta vira especificação de produção.
 ### Correção definitiva do autor
 - **O jogo NÃO tem perguntas.** As 200 perguntas são a conversa de design (o briefing).
 - Construir a pescaria real: lançar, esperar, mordida, descer, pegar, soltar no aquário.
+
+### Respostas da onda 7 — câmera, navegação, gráficos
+43. Câmera muda com a ação: perto ao pescar, alta ao navegar.
+44. Navegar: arrastar para um ponto; o barco vai sozinho, devagar.
+45. Pontos de pesca: não são visíveis; o que decide é **combinação de lugar + hora** (conhecimento, não mapa).
+46. Mundo: arquipélago de 7–8 ilhotas na névoa, cada uma com peixe e bicho.
+47. Efeito coração: **névoa com profundidade de campo** — perto nítido, longe dissolvido.
+48. O mar reage: balanço do barco + rastro/espuma + círculos — nessa prioridade.

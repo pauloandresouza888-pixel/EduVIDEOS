@@ -86,6 +86,7 @@
     lights: [], fish: [], stars: [], petals: [], ripples: [],
     last: 0, hiddenAt: 0, ear: 0,
     bobber: null, dive: null,
+    zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
   };
 
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -140,6 +141,7 @@
   }
 
   function resize() {
+    buildIslands();
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     VW = window.innerWidth;
     VH = window.innerHeight;
@@ -189,6 +191,7 @@
       ctx.fillRect(0, y - h, W(), h * 2);
     }
 
+    drawIslands(c);
     drawLighthouse(c);
 
     // névoa do horizonte: é ela que costura céu e mar
@@ -254,6 +257,61 @@
   }
 
   // um farol apagado, sempre na mesma direção, sempre distante
+  // sete ilhotas na névoa, cada uma com uma silhueta própria
+  function buildIslands() {
+    const n = 8;
+    state.islands = [];
+    for (let i = 0; i < n; i++) {
+      state.islands.push({
+        x: 0.10 + ((i * 0.137 + 0.05) % 0.84),
+        w: 0.02 + Math.random() * 0.035,
+        h: 0.012 + Math.random() * 0.045,
+        ph: Math.random() * 6.28,
+        sp: 0.6 + Math.random() * 0.8,
+        kind: i % 3, // pedra, mato, árvore solitária
+        far: 0.55 + Math.random() * 0.45,
+      });
+    }
+  }
+
+  function drawIslands(c) {
+    const fog = clamp(c.mist, 0, 1);
+    state.islands.forEach((is, i) => {
+      const x = is.x * W();
+      const base = horizon + 1;
+      const w = is.w * W();
+      const h = is.h * H();
+      const depthFade = 0.30 + (1 - is.far) * 0.35;
+      const tone = mix(mix(c.sky[2], c.ink, 0.18), c.sky[1], 0.5);
+      ctx.save();
+      ctx.globalAlpha = clamp(depthFade * (1 - fog * 0.35), 0, 1);
+      ctx.fillStyle = rgb(tone, 0.9);
+      // a ilha, uma corcova achatada
+      ctx.beginPath();
+      ctx.moveTo(x - w, base);
+      ctx.quadraticCurveTo(x - w * 0.3, base - h, x + w * 0.1, base - h * 0.92);
+      ctx.quadraticCurveTo(x + w * 0.7, base - h * 0.7, x + w, base);
+      ctx.closePath();
+      ctx.fill();
+      // vegetação: dois ou três tufos
+      if (is.kind !== 0) {
+        for (let k = 0; k < 2 + is.kind; k++) {
+          const tx = x + (k - 1) * w * 0.22;
+          const th = h * (0.35 + (k % 2) * 0.2);
+          ctx.beginPath();
+          ctx.ellipse(tx, base - h * 0.9 - th * 0.3, w * 0.07, th * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // reflexo
+      ctx.globalAlpha = clamp(0.10 * depthFade, 0, 1);
+      ctx.beginPath();
+      ctx.ellipse(x, base + 3, w * 0.85, 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
   function drawLighthouse(c) {
     const x = W() * 0.19;
     const base = horizon + 2;
@@ -370,6 +428,14 @@
       ctx.globalAlpha = 1;
     }
 
+    // profundidade de campo: o mar se dissolve em névoa perto do horizonte
+    const dof = ctx.createLinearGradient(0, horizon - 6, 0, horizon + depth * 0.30);
+    dof.addColorStop(0, rgb(mix(c.sky[2], c.ink, 0.55), 0.55 * c.mist));
+    dof.addColorStop(0.35, rgb(mix(c.sky[2], c.ink, 0.45), 0.22 * c.mist));
+    dof.addColorStop(1, rgb(c.ink, 0));
+    ctx.fillStyle = dof;
+    ctx.fillRect(0, horizon - 6, w, depth * 0.30);
+
     // horizonte costurado
     const edge = ctx.createLinearGradient(0, horizon - 2, 0, horizon + depth * 0.09);
     edge.addColorStop(0, rgb(mix(c.sea[1], c.ink, 0.45), 0.18 * (0.5 + c.mist)));
@@ -377,6 +443,46 @@
     edge.addColorStop(1, rgb(c.ink, 0));
     ctx.fillStyle = edge;
     ctx.fillRect(0, horizon - 2, w, depth * 0.09);
+  }
+
+  // espuma na proa e rastro atrás do barco
+  function drawWake(c) {
+    const w = W(), h = H();
+    const scale = clamp(Math.min(w, h) / 620, 0.72, 1.9);
+    const moving = Math.abs(state.boatTarget - state.boatX) > 0.004;
+    const cx = state.boatX * w;
+    const y = horizon + 16;
+
+    // espuma na proa
+    if (moving) {
+      const t = state.wave;
+      for (let i = 0; i < 5; i++) {
+        const a = 0.18 * (0.4 + 0.6 * Math.sin(t * 3 + i));
+        ctx.globalAlpha = a;
+        ctx.fillStyle = rgb(c.ink);
+        ctx.beginPath();
+        ctx.ellipse(cx - 54 * scale + i * 4 * scale, y + Math.sin(t * 4 + i) * 1.5,
+          (5 - i) * 1.6 * scale, 1.6 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // registra o rastro
+      if (!state._wakeT || state.wave - state._wakeT > 0.16) {
+        state._wakeT = state.wave;
+        state.wake.push({ x: cx - 50 * scale, y: y + rand(-2, 3), r: rand(2, 5) * scale, age: 0, a: 1 });
+        if (state.wake.length > 90) state.wake.shift();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // rastro antigo
+    state.wake.forEach(wk => {
+      ctx.globalAlpha = wk.a * 0.16;
+      ctx.fillStyle = rgb(c.ink);
+      ctx.beginPath();
+      ctx.ellipse(wk.x, wk.y, wk.r * (1 + wk.age * 0.5), wk.r * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
   }
 
   function drawReflections(c) {
@@ -408,8 +514,9 @@
     const w = W(), h = H();
     const scale = clamp(Math.min(w, h) / 620, 0.72, 1.9);
     const bx = state.boatX * w;
-    const by = horizon + 10 + Math.sin(state.t * 0.55) * 3.2;
-    const tilt = Math.sin(state.t * 0.55 + 1.1) * 0.016;
+    const swell = Math.sin(state.t * 0.55) * 1.6 + Math.sin(state.t * 1.17 + 1.3) * 0.7;
+    const by = horizon + 10 + swell * 2.6 + (state.nibble * -2.2);
+    const tilt = Math.sin(state.t * 0.55 + 1.1) * 0.026 + Math.sin(state.t * 1.31) * 0.008;
     const night = clamp(1 - c.stars, 0.25, 1);
 
     ctx.save();
@@ -910,6 +1017,12 @@
     state.day = (state.day + (dt * 1000 * state.daySpeed) / DAY_MS) % 1;
 
     state.boatX += (state.boatTarget - state.boatX) * Math.min(1, dt * 0.35);
+    state.zoomK += (state.zoom - state.zoomK) * Math.min(1, dt * 1.6);
+    state.distK += (state.dist - state.distK) * Math.min(1, dt * 1.6);
+    state.wave += dt;
+    // rastro: some devagar
+    state.wake.forEach(w => { w.age += dt; w.a = Math.max(0, 1 - w.age / 9); });
+    state.wake = state.wake.filter(w => w.a > 0.02);
 
     state.lights.forEach(l => {
       l.age += dt;
@@ -945,6 +1058,18 @@
   }
 
   let lastClock = 0;
+  // aplica o zoom da câmera em torno do centro do barco
+  function withCamera(fn) {
+    const cx = state.boatX * W();
+    const cy = horizon + 40;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1 + (state.zoomK - 1) * state.distK, 1 + (state.zoomK - 1) * state.distK);
+    ctx.translate(-cx, -cy);
+    fn();
+    ctx.restore();
+  }
+
   function frame(now) {
     const dt = Math.min(0.05, (now - (state.last || now)) / 1000);
     state.last = now;
@@ -954,6 +1079,7 @@
     ctx.clearRect(0, 0, W(), H());
     drawSky(c);
     drawWater(c);
+    drawWake(c);
     drawLeviathan(c);
     drawDive(c);
     drawLights(c);
@@ -1060,6 +1186,14 @@
     setHook(sp) { if (state.dive) state.dive.fish = sp; },
     setDive(d) { state.dive = d; },
     feel(k = 1) { state.ear = clamp((state.ear || 0) + k, 0, 1.4); },
+    // câmera: perto ao pescar, alta ao navegar
+    setFocus(k) {
+      k = clamp(k, 0, 1);
+      // pescando: tudo perto e maior. navegando: tudo menor, mais mar visível.
+      state.zoom = 1 + k * 0.55;
+      state.dist = 1 - k * 0.35;
+    },
+    get islands() { return state.islands; },
     get size() { return { w: W(), h: H(), horizon, boatX: state.boatX }; },
   };
 })();

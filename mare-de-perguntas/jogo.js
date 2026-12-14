@@ -162,7 +162,8 @@
 
   /* ---------------- estado do jogo ---------------- */
   const G = {
-    phase: 'intro', // intro | tutorial | idle | flying | waiting | bite | diving | reeling | landed
+    phase: 'intro', // intro | tutorial | idle | sailing | flying | waiting | bite | diving | reeling | landed
+    sailToX: null,
     aim: null,
     bobber: null,   // {x,y, depth}
     line: null,
@@ -199,7 +200,7 @@
     G.hook = null;
     Mar.setHook(null);
     Mar.dropLine(0.35);
-    hint('Arraste em direção ao mar e solte para lançar.');
+    hint('Arraste no mar para lançar · arraste o barco para navegar.');
   }
 
   function launch(x, y) {
@@ -394,6 +395,20 @@
     }
     if (G.phase === 'landed' || G.phase === 'idle') Mar.setDive(null);
     if (G.phase === 'waiting' || G.phase === 'bite') Mar.setBobber(G.bobber);
+
+    // câmera: sobe para navegar, desce para pescar
+    const nearPhases = { waiting: 0.8, bite: 1, diving: 1, reeling: 1, landed: 0.9, flying: 0.7 };
+    const targetFocus = nearPhases[G.phase] != null ? nearPhases[G.phase] : 0;
+    G.focus = (G.focus == null ? 0 : G.focus) + (targetFocus - (G.focus || 0)) * 0.045;
+    Mar.setFocus(G.focus);
+
+    // navegação: o barco vai sozinho até o ponto escolhido
+    if (G.phase === 'sailing') {
+      const M = Mar.size;
+      const done = Math.abs(M.boatX - G.sailToX) < 0.006;
+      if (done) { G.phase = 'idle'; enterIdle(); }
+    }
+
     updateHUD();
     requestAnimationFrame(tick);
   }
@@ -458,13 +473,27 @@
     G.dragging = false;
     if (canLaunch()) {
       const moved = Math.hypot(p.x - G.dragStart.x, p.y - G.dragStart.y);
-      if (moved > 40) launch(p.x, p.y);
-      else hint('Arraste em direção ao mar e solte para lançar.');
+      const size = Mar.size;
+      const horizontal = Math.abs(p.x - G.dragStart.x) > Math.abs(p.y - G.dragStart.y) * 1.4;
+      const nearBoatBand = p.y < size.horizon + (size.h - size.horizon) * 0.22;
+
+      if (moved > 40 && horizontal && nearBoatBand) {
+        // navegar: leva o barco na direção arrastada
+        G.phase = 'sailing';
+        G.sailToX = clamp(p.x / size.w, 0.16, 0.84);
+        Mar.sailTo(G.sailToX);
+        Som.creak(0.4);
+        hint('Navegando…');
+      } else if (moved > 40) {
+        launch(p.x, p.y);
+      } else {
+        hint('Arraste no mar para lançar · arraste perto do barco para navegar.');
+      }
     }
     G.aim = null;
   });
 
-  window.addEventListener('resize', () => { if (G.bobber) { /* mantém */ } });
+  window.addEventListener('resize', () => {});
 
   /* ---------------- botões ---------------- */
   $('btn-start').addEventListener('click', () => {
