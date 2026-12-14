@@ -237,6 +237,13 @@
           windGain.gain.setTargetAtTime(0.010 + k * 0.014, ctx.currentTime, 1.8);
         } catch (e) {}
       },
+      // o mar de cada hora: intensidade da água
+      setSea(k) {
+        try {
+          if (!ctx || !seaGain) return;
+          seaGain.gain.setTargetAtTime(0.07 + k * 0.11, ctx.currentTime, 3.5);
+        } catch (e) {}
+      },
       setWind(k) { if (windGain && ctx) windGain.gain.setTargetAtTime(0.012 + k * 0.02, ctx.currentTime, 1.2); }
     };
   })();
@@ -491,7 +498,15 @@
       const seq = seen.slice().sort((a, b) => (a.sp.id.length % 7) - (b.sp.id.length % 7) || a.sp.name.localeCompare(b.sp.name));
       const faltam = SPECIES.filter(sp => !save.caught.includes(sp.id));
 
-      list.innerHTML = seq.map(({ sp, when }) =>
+      const viuAntigo = save.caught.some(id => (SPECIES.find(x => x.id === id) || {}).state === 'antigo');
+      const paginaAntiga = viuAntigo
+        ? `<div class="entry antiga">
+             <div><div class="nm">— outra letra —</div>
+             <div class="ds">"a baleia não é peixe: é a parte do mar que ficou de fora quando o mar foi feito. ela passa por baixo de quem espera, e não pede nada."</div></div>
+           </div>`
+        : '';
+
+      list.innerHTML = paginaAntiga + seq.map(({ sp, when }) =>
         `<div class="entry"><canvas class="thumb" data-id="${sp.id}" width="108" height="68"></canvas>
           <div><div class="nm">${sp.name}</div><div class="ds">${sp.desc}</div>
           ${when ? `<div class="wh">${when}</div>` : ''}</div></div>`
@@ -647,6 +662,7 @@
     if (G.beaconUntil && performance.now() > G.beaconUntil) {
       G.beaconUntil = null;
       Mar.setBeacon(0);
+      if (Mar.setRevealPoint) Mar.setRevealPoint(null);
     }
 
     // navegação: o barco vai sozinho até o ponto escolhido
@@ -709,6 +725,7 @@
       save._whale = true;
       writeSave(save);
       if (Mar.showWhale) Mar.showWhale();
+      if (Mar.whaleBubble) setTimeout(() => Mar.whaleBubble(), 7000);
       setTimeout(() => { if (Mar.finalWord) Mar.finalWord('o mar continua', 3.4); }, 21000);
       setTimeout(() => say('O caderno está cheio. O mar não diz nada.', 5000), 2500);
     }
@@ -928,21 +945,37 @@
     const t = performance.now();
     G.beaconUntil = t + 8000;
     G.antigoPoint = { x: 0.22 + Math.random() * 0.56, hour: Mar.hourName() };
+    if (Mar.setRevealPoint) Mar.setRevealPoint(G.antigoPoint.x);
     Mar.setBeacon(1);
     Som.shimmer(0.8);
-    hint('O farol acendeu.', false);
+    say('O farol acendeu. Olhe a água.', 4500);
+    // o peixe antigo passa exatamente no ponto revelado, enquanto a luz dura
+    G.antigoFalso = setTimeout(() => {
+      if (Mar.spawnFish) {
+        const sp = SPECIES.find(s => s.state === 'antigo');
+        if (sp) Mar.spawnFish(sp.color, false);
+      }
+    }, 1600);
   }
 
   /* ---------------- o quadro de pedidos do cais ---------------- */
   const PEDIDOS = [
-    { id: 'madeira',  bicho: 'castor',    pede: 'madeira',          quer: 'qualquer peixe grande',  premio: 'toldo',    texto: 'Um toldo contra a chuva' },
-    { id: 'claro',    bicho: 'garca',     pede: 'um peixe claro',    quer: 'brilhante',              premio: 'banco',    texto: 'Um banco de madeira melhor' },
-    { id: 'noite',    bicho: 'sapo',      pede: 'algo que só saia à noite', quer: 'antigo',         premio: 'lampiao',  texto: 'Um lampião maior' },
+    // primeira rodada: castor, garça, sapo
+    { id: 'madeira',  bicho: 'castor',    pede: 'madeira',          quer: 'enorme',    premio: 'toldo',    texto: 'Um toldo contra a chuva' },
+    { id: 'claro',    bicho: 'garca',     pede: 'um peixe claro',    quer: 'brilhante', premio: 'banco',    texto: 'Um banco de madeira melhor' },
+    { id: 'noite',    bicho: 'sapo',      pede: 'algo que só saia à noite', quer: 'antigo', premio: 'lampiao', texto: 'Um lampião maior' },
+    // segunda rodada: tartaruga e garça revezam o quadro
+    { id: 'fundo',    bicho: 'tartaruga', pede: 'um peixe que viva no fundo', quer: 'fundo', premio: 'rede', texto: 'Uma rede nova na proa' },
+    { id: 'raro',     bicho: 'garca',     pede: 'o peixe que ninguém viu', quer: 'antigo', premio: 'lenha', texto: 'Lenha seca para o lampião' },
+    { id: 'cardume',  bicho: 'tartaruga', pede: 'três peixes no mesmo dia', quer: 'tres', premio: 'sino', texto: 'Um sino de vento no mastro' },
   ];
+  const RODADA2 = ['fundo', 'raro', 'cardume'];
 
   function pedidosAtivos() {
     const feitos = save.feitos || [];
-    return PEDIDOS.filter(p => !feitos.includes(p.id));
+    const primeira = PEDIDOS.slice(0, 3).filter(p => !feitos.includes(p.id));
+    if (primeira.length) return primeira;
+    return PEDIDOS.filter(p => RODADA2.includes(p.id) && !feitos.includes(p.id));
   }
 
   function abrirQuadro() {
@@ -968,13 +1001,18 @@
 
   // cumprir um pedido pescando, do jeito que o bicho pediu
   function checarPedidos(sp) {
+    const diaHoje = Math.floor(Mar.dayTotal || 0);
+    if (G._contaDia !== diaHoje) { G._contaDia = diaHoje; save.hojeCount = 0; }
+    save.hojeCount = (save.hojeCount || 0) + 1;
     const feitos = save.feitos || (save.feitos = []);
     const ativos = pedidosAtivos();
     ativos.forEach(p => {
       let ok = false;
       if (p.quer === 'brilhante') ok = sp.state === 'brilhante';
       else if (p.quer === 'antigo') ok = sp.state === 'antigo';
-      else if (p.quer === 'qualquer peixe grande') ok = (sp.scale || 1) >= 1.25 || sp.state === 'enorme';
+      else if (p.quer === 'enorme') ok = sp.state === 'enorme';
+      else if (p.quer === 'fundo') ok = sp.depth && sp.depth[0] >= 0.55;
+      else if (p.quer === 'tres') ok = (save.hojeCount || 0) >= 3;
       if (!ok) return;
       feitos.push(p.id);
       save.upgrades = save.upgrades || {};
@@ -1052,7 +1090,13 @@
   Mar.onClock = (day) => {
     save.day = day;
     updateHUD();
-    if (window.Som) Som.setWind(clamp(Math.sin((day - 0.25) * Math.PI * 2) * 0.5 + 0.5, 0, 1));
+    if (window.Som) {
+      Som.setWind(clamp(Math.sin((day - 0.25) * Math.PI * 2) * 0.5 + 0.5, 0, 1));
+      // cada hora tem seu mar: madrugada quieta, meio-dia cheio, sol baixo e calmo
+      const h24 = ((day % 1) + 1) % 1 * 24;
+      const calmo = (h24 < 4.5 || (h24 > 17.5 && h24 < 19.5)) ? 0.35 : (h24 > 10 && h24 < 15) ? 1.0 : 0.65;
+      Som.setSea(calmo);
+    }
     const h = Mar.hourName();
     if (h !== G._hour) { G._hour = h; syncCritters(); }
     // segredo: o relógio fica dourado nas horas em que o peixe antigo aparece

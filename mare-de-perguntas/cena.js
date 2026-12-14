@@ -109,6 +109,7 @@
     weight: 0, weightK: 0, vx: 0, tiltExtra: 0, present: null, opening: 0, whale: null,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
     finalWord: null, fireSky: 0, cabin: null, boatUpgrades: {},
+    bubble: null, revealPoint: null,
   };
 
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -870,6 +871,23 @@
       ctx.fillRect(-22, -19, 2.4, 9);
       ctx.fillRect(-3, -19, 2.4, 9);
     }
+    if (up.rede) {
+      ctx.strokeStyle = rgb(c.ink, 0.26);
+      ctx.lineWidth = 0.8;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(26, -14 - i * 3);
+        ctx.quadraticCurveTo(40, -8 - i * 3, 52, -16 - i * 2);
+        ctx.stroke();
+      }
+    }
+    if (up.sino) {
+      const sway = Math.sin(state.t * 2.4) * 2.4;
+      ctx.strokeStyle = rgb(c.ink, 0.45);
+      ctx.beginPath(); ctx.moveTo(8, -74); ctx.lineTo(8 + sway, -80); ctx.stroke();
+      ctx.fillStyle = rgb(mix([210, 190, 140], c.ink, 0.25));
+      ctx.beginPath(); ctx.arc(8 + sway, -83, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
     if (up.lampiao) {
       const lg = ctx.createRadialGradient(30, -12, 0, 30, -12, 34);
       lg.addColorStop(0, 'rgba(255,200,130,0.45)');
@@ -1226,6 +1244,73 @@
       ctx.stroke();
     });
     ctx.restore();
+  }
+
+  // o facho do farol: 8 s de água transparente, e você vê os peixes lá embaixo
+  function drawBeamReveal(c) {
+    const k = state.beacon;
+    if (k < 0.02) return;
+    const w = W(), h = H();
+    const alvo = state.revealPoint ? state.revealPoint.x : state.boatX;
+    const bx = alvo * w;
+    const cy = horizon + (h - horizon) * 0.52;
+    const R = Math.min(w, h) * 0.30;
+
+    ctx.save();
+    // clareia um círculo no mar: a água fica "de vidro"
+    const g = ctx.createRadialGradient(bx, cy, 0, bx, cy, R);
+    g.addColorStop(0, `rgba(190,235,240,${0.26 * k})`);
+    g.addColorStop(0.6, `rgba(160,215,230,${0.14 * k})`);
+    g.addColorStop(1, 'rgba(160,215,230,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(bx, cy, R, 0, Math.PI * 2); ctx.fill();
+
+    // um fio de luz descendo do farol até o ponto
+    const lh = { x: 0.19 };
+    ctx.globalAlpha = 0.28 * k;
+    ctx.strokeStyle = 'rgba(255,240,200,1)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(lh.x * w, horizon - 60);
+    ctx.lineTo(bx, cy);
+    ctx.stroke();
+
+    // o ponto revelado: um brilho na superfície, onde o antigo vai passar
+    if (state.revealPoint) {
+      const px = state.revealPoint.x * w;
+      const py = horizon + (h - horizon) * 0.52;
+      const pulse = 0.6 + 0.4 * Math.sin(state.wave * 3);
+      const rg = ctx.createRadialGradient(px, py, 0, px, py, R * 0.30 * pulse);
+      rg.addColorStop(0, `rgba(255,236,190,${0.35 * k})`);
+      rg.addColorStop(1, 'rgba(255,236,190,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(px, py, R * 0.30 * pulse, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // os peixes que estão lá embaixo aparecem como silhuetas nítidas
+    if (state.fish) {
+      state.fish.forEach(f => {
+        const fx = f.x;
+        const fy = f.y;
+        const d = Math.hypot(fx - bx, fy - cy);
+        if (d > R * 1.2) return;
+        const near = clamp(1 - d / (R * 1.2), 0, 1);
+        ctx.globalAlpha = clamp(0.35 + near * 0.55, 0, 1) * k;
+        ctx.fillStyle = f.color || '#cfe8e4';
+        ctx.beginPath();
+        ctx.ellipse(fx, fy, 14 + (f.scale || 1) * 8, 5 + (f.scale || 1) * 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // rabinho
+        ctx.beginPath();
+        ctx.moveTo(fx - 14 - (f.scale || 1) * 8, fy);
+        ctx.lineTo(fx - 26 - (f.scale || 1) * 10, fy - 7);
+        ctx.lineTo(fx - 26 - (f.scale || 1) * 10, fy + 7);
+        ctx.closePath();
+        ctx.fill();
+      });
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
   }
 
   function drawShadows(c) {
@@ -1608,6 +1693,28 @@
   }
 
   // a baleia antiga: passa por baixo do barco, do tamanho de uma casa
+  // a bolha da baleia: sobe devagar e estoura na superfície
+  function drawBubble(c) {
+    const b = state.bubble;
+    if (!b) return;
+    const w = W(), h = H();
+    const k = clamp(b.t / b.dur, 0, 1);
+    const x = b.x * w;
+    const y = h - (h - horizon) * (0.15 + k * 0.95);
+    const r = Math.min(w, h) * (0.012 + k * 0.030);
+    ctx.save();
+    ctx.globalAlpha = 0.55 * (1 - k * 0.4);
+    ctx.strokeStyle = 'rgba(220,245,245,0.8)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = 'rgba(200,240,245,1)';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.18, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   function drawWhale(c) {
     const wh = state.whale;
     if (!wh) return;
@@ -1757,6 +1864,11 @@
     // o pôr do sol impossível dura um minuto de mar
     if (state.fireSky > 0) state.fireSky = Math.max(0, state.fireSky - dt * 0.20);
 
+    if (state.bubble) {
+      state.bubble.t += dt;
+      if (state.bubble.t > state.bubble.dur) state.bubble = null;
+    }
+
     if (state.finalWord) {
       state.finalWord.t += dt;
       if (state.finalWord.t > state.finalWord.dur + 1) state.finalWord = null;
@@ -1848,6 +1960,7 @@
     drawLeviathan(c);
     drawDive(c);
     drawShadows(c);
+    drawBeamReveal(c);
     drawFlock(c);
     drawLights(c);
     // durante o momento do peixe, o mundo sai de cena: só a capivara e o peixe
@@ -1855,6 +1968,7 @@
     if (!presenting) { drawFish(); drawBoat(c); drawBobber(c); }
     drawPresent(c);
     drawWhale(c);
+    drawBubble(c);
     drawRipples(c);
     drawPetals(c);
     drawOpening();
@@ -1968,6 +2082,7 @@
     get islands() { return state.islands; },
     setCritters(list) { state.critters = list; },
     setBeacon(k) { state.beacon = clamp(k, 0, 1); },
+    get lighthouseX() { return 0.19; },
     setWeight(k) { state.weight = clamp(k, 0, 1); },
     beginOpening(sec = 6) { state.opening = 1; },
     finalWord(text = 'o mar continua', dur = 3.4) { state.finalWord = { t: 0, dur, text }; },
@@ -1980,6 +2095,10 @@
     showWhale() {
       state.whale = { t: 0, dur: 22, dir: Math.random() > 0.5 ? 1 : -1 };
     },
+    whaleBubble() {
+      state.bubble = { t: 0, dur: 4.5, x: state.boatX + rand(-0.04, 0.04) };
+    },
+    setRevealPoint(x) { state.revealPoint = x == null ? null : { x }; },
     get whaleActive() { return !!state.whale; },
     presentFish(f) {
       state.present = f ? { t: 0, dur: 4.2, color: f.color, scale: f.scale || 1 } : null;

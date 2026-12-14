@@ -209,3 +209,11 @@ trilha ambiente, e o que diferencia visualmente cada hora.
 124. A cabana existe de verdade: dá para entrar, tem cama, mesa e janela.
 125. Uma vez a cada 2-3 dias, um pôr do sol de cor impossível; nesse minuto, tudo é raro.
 126. O tempo real avança o mar de verdade (cada 20 min fora = 1 dia).
+
+### Respostas da onda 21 — o farol, o som do mar, a história (127–132)
+127. Depois dos três primeiros, tartaruga e garça revezam o quadro de pedidos.
+128. O facho do farol faz a água ficar transparente num círculo e revela os peixes.
+129. A baleia solta uma bolha enorme que sobe e estoura; o barco balança.
+130. Cada hora tem seu mar sonoro (madrugada quieta, meio-dia cheio, sol baixo calmo).
+131. Existe história escondida: uma página de outra letra no caderno, depois do primeiro antigo.
+132. Nenhuma tela além do mar — só o pedido de fones na primeira vez.
