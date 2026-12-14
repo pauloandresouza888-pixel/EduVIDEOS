@@ -654,6 +654,7 @@
       save._whale = true;
       writeSave(save);
       if (Mar.showWhale) Mar.showWhale();
+      setTimeout(() => { if (Mar.finalWord) Mar.finalWord('o mar continua', 3.4); }, 21000);
       setTimeout(() => say('O caderno está cheio. O mar não diz nada.', 5000), 2500);
     }
 
@@ -844,6 +845,22 @@
     if (near) setTimeout(() => speak(near.kind, near.x), 900);
   }
 
+  // a tartaruga dá uma dica de hora por dia do jogo
+  function turtleTip() {
+    const dia = Math.floor(Mar.dayTotal || 0);
+    if (G.tipDay === dia) return;
+    G.tipDay = dia;
+    const horas = ['primeira luz', 'manhã', 'meio-dia', 'tarde', 'pôr do sol', 'crepúsculo', 'noite', 'madrugada'];
+    const boa = horas[Math.floor(Math.random() * horas.length)];
+    const c = $('catch');
+    c.querySelector('b').innerHTML = watery('A tartaruga levanta a cabeça devagar.');
+    c.querySelector('span').textContent = `Hoje o peixe antigo gosta da ${boa}.`;
+    c.classList.add('on', 'talk');
+    clearTimeout(talkTimer);
+    talkTimer = setTimeout(() => c.classList.remove('on', 'talk'), 6200);
+    Som.critter('tartaruga');
+  }
+
   /* ---------------- o farol ---------------- */
   function triggerBeacon() {
     const t = performance.now();
@@ -894,7 +911,10 @@
     // cada bicho que acabou de acordar se anuncia, uma vez
     if (G._hour) {
       list.forEach(c => {
-        if (c.awake && !(G._awake || {})[c.kind]) Som.critter(c.kind);
+        if (c.awake && !(G._awake || {})[c.kind]) {
+          Som.critter(c.kind);
+          if (c.kind === 'tartaruga') setTimeout(turtleTip, 1600);
+        }
       });
     }
     G._awake = {};

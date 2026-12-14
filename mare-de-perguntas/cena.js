@@ -1279,83 +1279,172 @@
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
 
-  // o momento do peixe: a câmera desce até ele e ele se mexe devagar
+  // o momento do peixe: um close da capivara segurando ele com as duas patas
   function drawPresent(c) {
     const p = state.present;
     if (!p) return;
     const w = W(), h = H();
-    const k = clamp(p.t / 1.2, 0, 1);       // entrada
+    const k = clamp(p.t / 1.2, 0, 1);
     const out = clamp((p.dur - p.t) / 1.2, 0, 1);
     const vis = Math.min(k, out);
     if (vis <= 0.01) return;
 
-    const cx = w * 0.5;
-    const cy = horizon + (h - horizon) * 0.42;
-    const size = Math.min(w, h) * 0.10 * (p.scale || 1) * (0.85 + vis * 0.15);
+    const cx = w * 0.46;
+    const cy = h * 0.48 + Math.sin(state.wave * 1.3) * 3;
+    const size = Math.min(w, h) * 0.105 * (p.scale || 1) * (0.92 + vis * 0.08);
+    const fur = mix([124, 92, 66], c.ink, 0.10);
+    const furDark = mix([74, 52, 38], c.ink, 0.12);
 
+    // fundo escurece suave, para o gesto ganhar
+    const vig = ctx.createRadialGradient(cx, cy, size * 1.2, cx, cy, size * 5.2);
+    vig.addColorStop(0, `rgba(3,10,16,${0.30 * vis})`);
+    vig.addColorStop(0.45, `rgba(3,10,16,${0.58 * vis})`);
+    vig.addColorStop(1, `rgba(3,10,16,${0.86 * vis})`);
     ctx.save();
-    ctx.globalAlpha = vis;
-
-    // luz de baixo, como se o peixe fosse a única coisa iluminada
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 3.2);
-    g.addColorStop(0, hexA(p.color, 0.26));
-    g.addColorStop(1, hexA(p.color, 0));
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(cx, cy, size * 3.2, 0, Math.PI * 2); ctx.fill();
-
-    // escurece o resto com um halo suave, para o peixe ganhar
-    const vig = ctx.createRadialGradient(cx, cy, size * 1.6, cx, cy, size * 4.2);
-    vig.addColorStop(0, 'rgba(3,10,16,0)');
-    vig.addColorStop(0.55, `rgba(3,10,16,${0.20 * vis})`);
-    vig.addColorStop(1, `rgba(3,10,16,${0.46 * vis})`);
     ctx.globalAlpha = 1;
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.globalAlpha = vis;
-    ctx.translate(cx, cy + Math.sin(state.wave * 1.6) * size * 0.06);
-    ctx.rotate(-0.12 + Math.sin(state.wave * 0.9) * 0.05);
+    // respiração: o corpo inteiro sobe e desce devagar
+    const breath = Math.sin(state.t * 0.9) * size * 0.035;
 
-    // corpo
-    const bodyGrad = ctx.createLinearGradient(0, -size * 0.6, 0, size * 0.6);
-    bodyGrad.addColorStop(0, hexA(p.color, 1));
-    bodyGrad.addColorStop(1, hexA(p.color, 0.55));
-    ctx.fillStyle = bodyGrad;
+    // ---- corpo e cabeça da capivara, atrás do peixe ----
+    ctx.globalAlpha = vis;
+    ctx.fillStyle = rgb(fur);
+    // ombro/corpo grande, saindo do quadro pela esquerda
     ctx.beginPath();
-    ctx.ellipse(0, 0, size, size * 0.42, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - size * 2.15, cy + size * 0.62 + breath, size * 1.62, size * 1.00, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    // focinho alongado, olhando para a direita
+    ctx.beginPath();
+    ctx.ellipse(cx - size * 1.15, cy + size * 0.14 + breath, size * 0.80, size * 0.52, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    // orelha
+    ctx.fillStyle = rgb(furDark);
+    ctx.beginPath();
+    ctx.ellipse(cx - size * 1.60, cy - size * 0.36 + breath, size * 0.17, size * 0.12, -0.3, 0, Math.PI * 2);
     ctx.fill();
 
-    // escamas: arcos finos
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    // olho: fecha devagar, uma vez, enquanto olha o peixe
+    const blink = Math.sin(clamp(p.t / p.dur, 0, 1) * Math.PI) > 0.96 ? 0.2 : 1;
+    ctx.fillStyle = 'rgba(16,12,10,0.92)';
+    ctx.beginPath();
+    ctx.ellipse(cx - size * 1.42, cy - size * 0.02 + breath, size * 0.068, size * 0.068 * blink, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(245,240,230,0.85)';
+    ctx.beginPath();
+    ctx.arc(cx - size * 1.45, cy - size * 0.05 + breath, size * 0.020, 0, Math.PI * 2);
+    ctx.fill();
+
+    // nariz e boca
+    ctx.fillStyle = 'rgba(58,38,30,0.85)';
+    ctx.beginPath();
+    ctx.ellipse(cx - size * 0.46, cy - size * 0.06 + breath, size * 0.075, size * 0.052, -0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(58,38,30,0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - size * 0.44, cy + size * 0.04 + breath);
+    ctx.quadraticCurveTo(cx - size * 0.58, cy + size * 0.14 + breath, cx - size * 0.70, cy + size * 0.10 + breath);
+    ctx.stroke();
+
+    // o chapéu de palha, torto
+    ctx.save();
+    ctx.translate(cx - size * 1.62, cy - size * 0.50 + breath);
+    ctx.rotate(-0.16);
+    const straw = mix([176, 150, 104], c.ink, 0.14);
+    ctx.fillStyle = rgb(straw);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, size * 0.72, size * 0.20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = rgb(mix([160, 134, 92], c.ink, 0.18));
+    ctx.beginPath();
+    ctx.ellipse(0, -size * 0.13, size * 0.34, size * 0.19, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // ---- o peixe, na frente dela ----
+    const wig = Math.sin(state.wave * 2.2) * 0.06;
+    ctx.save();
+    ctx.translate(cx + size * 1.34, cy + size * 0.00);
+    ctx.rotate(-0.08 + wig);
+
+    const bodyGrad = ctx.createLinearGradient(0, -size * 0.5, 0, size * 0.5);
+    bodyGrad.addColorStop(0, hexA(p.color, 1));
+    bodyGrad.addColorStop(1, hexA(p.color, 0.58));
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, size * 1.02, size * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // escamas
+    ctx.strokeStyle = 'rgba(255,255,255,0.20)';
     ctx.lineWidth = 0.9;
     for (let i = -3; i <= 3; i++) {
       ctx.beginPath();
-      ctx.arc(i * size * 0.22, 0, size * 0.20, -0.9, 0.9);
+      ctx.arc(i * size * 0.20, 0, size * 0.18, -0.9, 0.9);
       ctx.stroke();
     }
 
     // cauda
-    const wag = Math.sin(state.wave * 3) * size * 0.10;
-    ctx.fillStyle = hexA(p.color, 0.9);
+    const wag = Math.sin(state.wave * 3.1) * size * 0.11;
+    ctx.fillStyle = hexA(p.color, 0.88);
     ctx.beginPath();
-    ctx.moveTo(-size * 0.92, 0);
-    ctx.lineTo(-size * 1.6, -size * 0.42 + wag);
-    ctx.lineTo(-size * 1.6, size * 0.42 + wag);
+    ctx.moveTo(-size * 0.98, 0);
+    ctx.lineTo(-size * 1.42, -size * 0.40 + wag);
+    ctx.lineTo(-size * 1.42, size * 0.40 + wag);
     ctx.closePath();
     ctx.fill();
 
     // nadadeira
-    ctx.globalAlpha = vis * 0.55;
+    ctx.globalAlpha = vis * 0.5;
     ctx.beginPath();
-    ctx.ellipse(size * 0.05, -size * 0.34, size * 0.36, size * 0.16, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(size * 0.02, -size * 0.34, size * 0.38, size * 0.16, -0.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // olho
+    // olho do peixe
     ctx.globalAlpha = vis;
-    ctx.fillStyle = '#f7fbfa';
-    ctx.beginPath(); ctx.arc(size * 0.58, -size * 0.08, size * 0.075, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(8,16,20,0.9)';
-    ctx.beginPath(); ctx.arc(size * 0.60, -size * 0.08, size * 0.032, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f8fcfb';
+    ctx.beginPath(); ctx.arc(size * 0.62, -size * 0.10, size * 0.072, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(8,16,20,0.92)';
+    ctx.beginPath(); ctx.arc(size * 0.64, -size * 0.10, size * 0.031, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // ---- as duas patas segurando o peixe na frente dela ----
+    const hold = Math.min(1, p.t / 0.7) * (p.t < p.dur * 0.66 ? 1 : Math.max(0, 1 - (p.t - p.dur * 0.66) / 0.9));
+    const paw = (px, py, rot) => {
+      ctx.save();
+      ctx.globalAlpha = vis * hold * 0.97;
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.fillStyle = rgb(furDark);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size * 0.26, size * 0.15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // dedinhos
+      ctx.fillStyle = 'rgba(236,222,204,0.20)';
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.arc(i * size * 0.11, -size * 0.075, size * 0.035, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    paw(cx + size * 0.98, cy + size * 0.34, -0.34);
+    paw(cx + size * 1.86, cy + size * 0.26, 0.30);
+
+    // ---- devolver: ele desce e a água responde ----
+    const back = clamp((p.t - p.dur * 0.68) / (p.dur * 0.28), 0, 1);
+    if (back > 0) {
+      ctx.globalAlpha = 0.40 * (1 - back);
+      ctx.strokeStyle = 'rgba(226,244,238,0.6)';
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse(cx + size * 0.3, cy + size * (0.7 + back * 0.9) + i * 8, size * (0.7 + i * 0.4) * (0.5 + back), size * 0.09, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
 
     ctx.restore();
     ctx.globalAlpha = 1;
@@ -1435,6 +1524,25 @@
     ctx.globalAlpha = 1;
   }
 
+  // a frase final: escrita pequena na água, por três segundos
+  function drawFinal(c) {
+    const f = state.finalWord;
+    if (!f) return;
+    const k = f.t / f.dur;
+    const vis = Math.min(1, k * 6) * Math.min(1, (1 - k) * 5);
+    ctx.save();
+    ctx.globalAlpha = vis * 0.85;
+    ctx.fillStyle = '#f2fbf7';
+    const fs = Math.max(11, Math.min(W(), H()) * 0.026);
+    ctx.font = `300 ${fs}px "Georgia", "Times New Roman", serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.letterSpacing = '0.34em';
+    ctx.fillText(f.text, W() / 2, H() * 0.60);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
   function drawPetals(c) {
     state.petals.forEach(pt => {
       ctx.save();
@@ -1488,6 +1596,11 @@
     state.wave += dt;
     state.weightK += ((state.weight || 0) - state.weightK) * Math.min(1, dt * 2.4);
     if (state.opening > 0) state.opening = Math.max(0, state.opening - dt * 0.16);
+
+    if (state.finalWord) {
+      state.finalWord.t += dt;
+      if (state.finalWord.t > state.finalWord.dur + 1) state.finalWord = null;
+    }
 
     // a baleia passa por baixo, devagar
     if (state.whale) {
@@ -1576,14 +1689,15 @@
     drawShadows(c);
     drawFlock(c);
     drawLights(c);
-    drawFish();
-    drawBoat(c);
-    drawBobber(c);
+    // durante o momento do peixe, o mundo sai de cena: só a capivara e o peixe
+    const presenting = !!(state.present && state.present.t > 0.5);
+    if (!presenting) { drawFish(); drawBoat(c); drawBobber(c); }
     drawPresent(c);
     drawWhale(c);
     drawRipples(c);
     drawPetals(c);
     drawOpening();
+    drawFinal(c);
 
     // informa a hora do jogo para a interface
     const nowMs = now;
@@ -1695,6 +1809,7 @@
     setBeacon(k) { state.beacon = clamp(k, 0, 1); },
     setWeight(k) { state.weight = clamp(k, 0, 1); },
     beginOpening(sec = 6) { state.opening = 1; },
+    finalWord(text = 'o mar continua', dur = 3.4) { state.finalWord = { t: 0, dur, text }; },
     showWhale() {
       state.whale = { t: 0, dur: 22, dir: Math.random() > 0.5 ? 1 : -1 };
     },
