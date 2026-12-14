@@ -855,6 +855,14 @@
     if (!perto) { say('O quadro fica no cais, na cabana da margem.', 3200); return; }
     if ($('quadro').classList.contains('on')) fecharQuadro(); else abrirQuadro();
   });
+  $('btn-full').addEventListener('click', () => {
+    const el = document.documentElement;
+    if (!document.fullscreenElement) {
+      (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {});
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
   $('btn-note').addEventListener('click', openNotebook);
   $('btn-close-note').addEventListener('click', closeNotebook);
   $('scrim').addEventListener('click', closeNotebook);
@@ -1135,6 +1143,7 @@
     $('btn-resume').textContent = `Continuar (${save.total} peixes no caderno)`;
   }
 
+  // o jogo não pede nada: nenhum convite, nenhuma notificação
   // salva de vez em quando
   setInterval(() => { save.day = Mar.day; writeSave(save); }, 8000);
 

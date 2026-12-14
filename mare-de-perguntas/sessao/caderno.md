@@ -217,3 +217,11 @@ trilha ambiente, e o que diferencia visualmente cada hora.
 130. Cada hora tem seu mar sonoro (madrugada quieta, meio-dia cheio, sol baixo calmo).
 131. Existe história escondida: uma página de outra letra no caderno, depois do primeiro antigo.
 132. Nenhuma tela além do mar — só o pedido de fones na primeira vez.
+
+### Respostas da onda 22 — device, sessão, silêncio (133–138)
+133. Duas composições: deitado e em pé (o horizonte sobe e o barco escala pela largura).
+134. O som já vem ligado; o navegador segura até o primeiro toque.
+135. O jogo não pede nada: nenhum convite, nenhuma avaliação, nenhuma notificação.
+136. Tela cheia com um toque, num botão silencioso.
+137. Retomar sessão: volta onde estava e a câmera chega de longe, devagar.
+138. Nenhuma estatística: o caderno é a única memória.

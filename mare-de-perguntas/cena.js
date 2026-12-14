@@ -109,7 +109,7 @@
     weight: 0, weightK: 0, vx: 0, tiltExtra: 0, present: null, opening: 0, whale: null,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
     finalWord: null, fireSky: 0, cabin: null, boatUpgrades: {},
-    bubble: null, revealPoint: null,
+    bubble: null, revealPoint: null, tall: false, fit: 1, introZoom: 0,
   };
 
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -173,7 +173,10 @@
     canvas.style.width = VW + 'px';
     canvas.style.height = VH + 'px';
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    horizon = Math.round(VH * 0.47);
+    // em pé, o mar sobe um pouco e tudo encolhe para caber
+    state.tall = VH > VW * 1.15;
+    horizon = Math.round(VH * (state.tall ? 0.42 : 0.47));
+    state.fit = state.tall ? clamp(VW / VH, 0.42, 0.86) : 1;
     buildStars();
   }
 
@@ -819,7 +822,7 @@
   /* ---------- barco ---------- */
   function drawBoat(c) {
     const w = W(), h = H();
-    const scale = clamp(Math.min(w, h) / 620, 0.72, 1.9);
+    const scale = state.tall ? clamp(w / 520, 0.72, 1.5) : clamp(Math.min(w, h) / 620, 0.72, 1.9);
     const bx = state.boatX * w;
     const swell = Math.sin(state.t * 0.55) * 1.6 + Math.sin(state.t * 1.17 + 1.3) * 0.7;
     const by = horizon + 10 + swell * 2.6 + (state.nibble * -2.2) + (state.weightK || 0) * 3.4;
@@ -1947,9 +1950,27 @@
     state.last = now;
     update(dt);
 
+    // o mar chega de longe: um respiro antes de recomeçar
+    if (state.introZoom > 0) {
+      state.introZoom = Math.max(0, state.introZoom - dt * 0.20);
+    }
+
     const c = fireClimate(climate());
-    horizon = Math.round(H() * 0.47);
+    horizon = Math.round(H() * (state.tall ? 0.42 : 0.47));
+
     ctx.clearRect(0, 0, W(), H());
+
+    // câmera chegando de longe: escala suavemente de 1.45 até 1
+    const iz = state.introZoom;
+    ctx.save();
+    if (iz > 0.001) {
+      const k = iz * iz * (3 - 2 * iz);       // smooth
+      const s0 = 1 + k * 0.45;
+      ctx.translate(W() / 2, H() * 0.55);
+      ctx.scale(s0, s0);
+      ctx.translate(-W() / 2, -H() * 0.55);
+    }
+
     drawSky(c);
     drawWater(c);
     drawIslands(c);
@@ -1973,6 +1994,7 @@
     drawPetals(c);
     drawOpening();
     drawFinal(c);
+    ctx.restore();
 
     // informa a hora do jogo para a interface
     const nowMs = now;
@@ -2092,6 +2114,7 @@
     setCabin(x) { state.cabin = x == null ? null : { x }; },
     get cabinX() { return state.cabin ? state.cabin.x : null; },
     get fireActive() { return state.fireSky > 0.05; },
+    introFromFar() { state.introZoom = 1; },
     showWhale() {
       state.whale = { t: 0, dur: 22, dir: Math.random() > 0.5 ? 1 : -1 };
     },
