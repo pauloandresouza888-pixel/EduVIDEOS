@@ -233,3 +233,11 @@ trilha ambiente, e o que diferencia visualmente cada hora.
 142. O ritmo é fixo: um dia em 20 minutos, sempre.
 143. O peixe raro puxa mais forte — a raridade se sente na vara antes de ver o peixe.
 144. Nada no jogo é obrigatório de ler.
+
+### Respostas da onda 24 — erro, mistério, estações (145–150)
+145. Quando a linha arrebenta: um texto curto e gentil, "ele foi embora".
+146. O peixe que fugiu volta como um peixe diferente (só lugar e hora continuam valendo).
+147. O jogo nunca explica os mistérios: quem percebe, percebe.
+148. O mar escurece quando há um peixe antigo por perto.
+149. Quatro estações no mundo, ao longo dos dias de mar (8 dias cada).
+150. O valor mais importante: que o jogo dure mais do que a novidade.

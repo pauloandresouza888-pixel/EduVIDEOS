@@ -109,7 +109,7 @@
     weight: 0, weightK: 0, vx: 0, tiltExtra: 0, present: null, opening: 0, whale: null,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
     finalWord: null, fireSky: 0, cabin: null, boatUpgrades: {},
-    bubble: null, revealPoint: null, tall: false, fit: 1, introZoom: 0, sandWord: null,
+    bubble: null, revealPoint: null, tall: false, fit: 1, introZoom: 0, sandWord: null, dim: 0, dimK: 0,
   };
 
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -911,8 +911,8 @@
       ctx.beginPath(); ctx.arc(30, -12, 34, 0, Math.PI * 2); ctx.fill();
     }
 
-    // estações: o barco se fecha no frio e se abre no calor
-    const season = Math.sin(((state.dayTotal || 0) + state.day) * Math.PI * 0.5);
+    // quatro estações ao longo de muitos dias de mar (8 dias cada)
+    const season = Math.sin(((state.dayTotal || 0) + state.day) * Math.PI * 0.25);
     const cold = clamp(-season, 0, 1);
     if (cold > 0.05) {
       // lona sobre a popa, amarrada com corda
@@ -1822,6 +1822,18 @@
     ctx.globalAlpha = 1;
   }
 
+  // um antigo por perto: a luz baixa sem aviso
+  function drawDim() {
+    const k = state.dimK;
+    if (k < 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = 0.42 * k;
+    ctx.fillStyle = '#03080d';
+    ctx.fillRect(0, 0, W(), H());
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
   function drawPetals(c) {
     state.petals.forEach(pt => {
       ctx.save();
@@ -1878,6 +1890,8 @@
 
     // o pôr do sol impossível dura um minuto de mar
     if (state.fireSky > 0) state.fireSky = Math.max(0, state.fireSky - dt * 0.20);
+
+    state.dimK += ((state.dim || 0) - state.dimK) * Math.min(1, dt * 1.2);
 
     if (state.bubble) {
       state.bubble.t += dt;
@@ -2006,6 +2020,7 @@
     drawPetals(c);
     drawOpening();
     drawFinal(c);
+    drawDim();
     ctx.restore();
 
     // informa a hora do jogo para a interface
@@ -2135,6 +2150,7 @@
       state.bubble = { t: 0, dur: 4.5, x: state.boatX + rand(-0.04, 0.04) };
     },
     setRevealPoint(x) { state.revealPoint = x == null ? null : { x }; },
+    setDim(k) { state.dim = clamp(k, 0, 1); },
     get whaleActive() { return !!state.whale; },
     presentFish(f) {
       state.present = f ? { t: 0, dur: 4.2, color: f.color, scale: f.scale || 1 } : null;

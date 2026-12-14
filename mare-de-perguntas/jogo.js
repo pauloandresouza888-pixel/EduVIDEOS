@@ -612,7 +612,7 @@
         Mar.setDive(null);
         Mar.setWeight(0);
         Som.splash(0.8);
-        hint('A linha arrebentou. O peixe foi embora.');
+        say('Ele foi embora.', 2400);
         setTimeout(() => { if (G.phase === 'idle') enterIdle(); }, 1800);
         return;
       }
@@ -621,6 +621,10 @@
     }
     if (G.phase === 'landed' || G.phase === 'idle') Mar.setDive(null);
     if (G.phase === 'waiting' || G.phase === 'bite') Mar.setBobber(G.bobber);
+
+    // um antigo por perto: a luz baixa e o silêncio cresce
+    const antigoPerto = G.phase === 'reeling' && G.fishSeen && G.fishSeen.state === 'antigo';
+    if (Mar.setDim) Mar.setDim(antigoPerto ? 1 : 0);
 
     // o peso do peixe atravessa o mundo: vara, capivara e barco
     const pesoAlvo =
