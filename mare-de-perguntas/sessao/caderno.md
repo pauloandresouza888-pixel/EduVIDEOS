@@ -157,3 +157,7 @@ Ondas de 6 perguntas. Cada resposta vira especificação de produção.
 88. Ao pegar: segura o peixe com as duas patas, olha, e devolve por cima da borda.
 89. O peso atravessa o mundo: vara dobra, capivara inclina, barco cede.
 90. Patas com dedinhos visíveis segurando a vara.
+
+### Onda 15 · arte, animação e som (91–96)
+Variedade de silhueta, animação da capivara, arte do peixe, som da vara,
+trilha ambiente, e o que diferencia visualmente cada hora.

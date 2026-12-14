@@ -144,6 +144,21 @@
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
         o.connect(g).connect(master); o.start(t0); o.stop(t0 + 0.5);
       }),
+      // arremesso: cada vara tem o seu timbre
+      cast: safe((kind) => {
+        if (!on) return; ensure();
+        const t0 = ctx.currentTime;
+        const map = { bambu: [220, 140, 'sine'], nailon: [1600, 900, 'sine'], castor: [400, 220, 'triangle'], osso: [2600, 1400, 'triangle'] };
+        const [f1, f2, type] = map[kind] || map.bambu;
+        const o = ctx.createOscillator(); o.type = type;
+        o.frequency.setValueAtTime(f1, t0);
+        o.frequency.exponentialRampToValueAtTime(f2, t0 + 0.35);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4);
+        o.connect(g).connect(master); o.start(t0); o.stop(t0 + 0.45);
+      }),
       shimmer: safe((level = 0.5) => {
         if (!on) return; ensure();
         const t0 = ctx.currentTime;
@@ -156,6 +171,14 @@
         src.connect(hp).connect(g).connect(master); src.start(t0); src.stop(t0 + 1.4);
       }),
       start,
+      // textura de água processada: sem melodia, só movimento que acompanha a maré
+      setTexture(k) {
+        try {
+          if (!ctx || !windGain) return;
+          // o vento vira textura alta e a água ganha corpo conforme a maré
+          windGain.gain.setTargetAtTime(0.010 + k * 0.014, ctx.currentTime, 1.8);
+        } catch (e) {}
+      },
       setWind(k) { if (windGain && ctx) windGain.gain.setTargetAtTime(0.012 + k * 0.02, ctx.currentTime, 1.2); }
     };
   })();
@@ -214,6 +237,7 @@
       hint(`A ${rod.name} não alcança tão longe. O castor pode te dar uma melhor.`, false);
     }
     Som.splash(rod.splash);
+    Som.cast(rod.id);
     // quanto mais longe, mais fundo (e mais longe do barco)
     const depthZone = clamp(dist, 0, 1);
     G.phase = 'flying';
@@ -551,6 +575,7 @@
     writeSave(save);
     Som.splash(0.7); Som.creak(0.6);
     Mar.feel(1.4);
+    if (Mar.presentFish) Mar.presentFish(sp);
     showCatch(sp);
     maybeTalkNear(G.bobber && G.bobber.x != null ? G.bobber.x / Mar.size.w : Mar.size.boatX);
     hint('Solte no convés. Ele vai nadar no caderno.');

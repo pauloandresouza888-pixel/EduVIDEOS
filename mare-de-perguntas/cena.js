@@ -86,7 +86,7 @@
     lights: [], fish: [], stars: [], petals: [], ripples: [],
     last: 0, hiddenAt: 0, ear: 0,
     bobber: null, dive: null, critters: null, beacon: 0, beaconDay: -1, dayTotal: 0, lamp: 0, lampK: 0, shadows: [], flock: null,
-    weight: 0, weightK: 0, vx: 0, tiltExtra: 0,
+    weight: 0, weightK: 0, vx: 0, tiltExtra: 0, present: null,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
   };
 
@@ -592,6 +592,43 @@
       ctx.globalAlpha = 1;
     }
 
+    const hh = (state.day * 24) % 24;
+
+    // primeira luz: névoa baixa rolando na superfície
+    if (hh > 4.4 && hh < 6.8) {
+      const k = 1 - Math.abs(hh - 5.6) / 1.4;
+      for (let i = 0; i < 4; i++) {
+        const y = horizon + depth * (0.04 + i * 0.05);
+        const g = ctx.createLinearGradient(0, y - 12, 0, y + 12);
+        g.addColorStop(0, rgb(c.ink, 0));
+        g.addColorStop(0.5, rgb(c.ink, 0.10 * clamp(k, 0, 1)));
+        g.addColorStop(1, rgb(c.ink, 0));
+        ctx.fillStyle = g;
+        const drift = Math.sin(state.wave * 0.25 + i) * 30;
+        ctx.fillRect(drift, y - 12, w, 24);
+      }
+    }
+
+    // noite: estrelas refletidas e bioluminescência fraca
+    if (hh > 20 || hh < 4.2) {
+      const k = hh > 20 ? 1 : clamp(1 - hh / 4.2, 0, 1);
+      ctx.globalAlpha = 0.5 * k;
+      for (let i = 0; i < 40; i++) {
+        const sx = ((i * 137.5) % 1) * w;
+        const sy = horizon + ((i * 61.7) % 1) * depth * 0.55;
+        ctx.fillStyle = rgb(c.ink, 0.25 + 0.25 * Math.sin(state.wave * 2 + i));
+        ctx.fillRect(sx, sy, 1.1, 1.1);
+      }
+      for (let i = 0; i < 10; i++) {
+        const bx = ((i * 91.3 + state.wave * 4) % 1) * w;
+        const by = horizon + ((i * 43.1) % 1) * depth * 0.8;
+        ctx.globalAlpha = 0.10 * k * (0.4 + 0.6 * Math.sin(state.wave * 1.4 + i * 2));
+        ctx.fillStyle = '#8fe0d4';
+        ctx.beginPath(); ctx.arc(bx, by, 2.2 + Math.sin(state.wave + i) * 0.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     // profundidade de campo: o mar se dissolve em névoa perto do horizonte
     const dof = ctx.createLinearGradient(0, horizon - 6, 0, horizon + depth * 0.30);
     dof.addColorStop(0, rgb(mix(c.sky[2], c.ink, 0.40), 0.30 * c.mist));
@@ -823,7 +860,11 @@
     ctx.arc(-2.4, -35.6, 1.5, Math.PI * 0.12, Math.PI * 0.92);
     ctx.stroke();
 
-    // chapeu de palha, inclinado para tras
+    // chapeu de palha: escorrega um milimetro de vez em quando e volta
+    const slipCycle = (state.t % 14) / 14;
+    const slip = slipCycle > 0.82 ? Math.sin((slipCycle - 0.82) / 0.18 * Math.PI) * 0.9 : 0;
+    ctx.save();
+    ctx.translate(0, slip);
     const straw = mix([168, 142, 98], c.ink, 0.16);
     ctx.fillStyle = rgb(straw, 0.96);
     ctx.beginPath();
@@ -1238,6 +1279,88 @@
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
 
+  // o momento do peixe: a câmera desce até ele e ele se mexe devagar
+  function drawPresent(c) {
+    const p = state.present;
+    if (!p) return;
+    const w = W(), h = H();
+    const k = clamp(p.t / 1.2, 0, 1);       // entrada
+    const out = clamp((p.dur - p.t) / 1.2, 0, 1);
+    const vis = Math.min(k, out);
+    if (vis <= 0.01) return;
+
+    const cx = w * 0.5;
+    const cy = horizon + (h - horizon) * 0.42;
+    const size = Math.min(w, h) * 0.10 * (p.scale || 1) * (0.85 + vis * 0.15);
+
+    ctx.save();
+    ctx.globalAlpha = vis;
+
+    // luz de baixo, como se o peixe fosse a única coisa iluminada
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 3.2);
+    g.addColorStop(0, hexA(p.color, 0.26));
+    g.addColorStop(1, hexA(p.color, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, size * 3.2, 0, Math.PI * 2); ctx.fill();
+
+    // escurece o resto com um halo suave, para o peixe ganhar
+    const vig = ctx.createRadialGradient(cx, cy, size * 1.6, cx, cy, size * 4.2);
+    vig.addColorStop(0, 'rgba(3,10,16,0)');
+    vig.addColorStop(0.55, `rgba(3,10,16,${0.20 * vis})`);
+    vig.addColorStop(1, `rgba(3,10,16,${0.46 * vis})`);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.globalAlpha = vis;
+    ctx.translate(cx, cy + Math.sin(state.wave * 1.6) * size * 0.06);
+    ctx.rotate(-0.12 + Math.sin(state.wave * 0.9) * 0.05);
+
+    // corpo
+    const bodyGrad = ctx.createLinearGradient(0, -size * 0.6, 0, size * 0.6);
+    bodyGrad.addColorStop(0, hexA(p.color, 1));
+    bodyGrad.addColorStop(1, hexA(p.color, 0.55));
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, size, size * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // escamas: arcos finos
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 0.9;
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.arc(i * size * 0.22, 0, size * 0.20, -0.9, 0.9);
+      ctx.stroke();
+    }
+
+    // cauda
+    const wag = Math.sin(state.wave * 3) * size * 0.10;
+    ctx.fillStyle = hexA(p.color, 0.9);
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.92, 0);
+    ctx.lineTo(-size * 1.6, -size * 0.42 + wag);
+    ctx.lineTo(-size * 1.6, size * 0.42 + wag);
+    ctx.closePath();
+    ctx.fill();
+
+    // nadadeira
+    ctx.globalAlpha = vis * 0.55;
+    ctx.beginPath();
+    ctx.ellipse(size * 0.05, -size * 0.34, size * 0.36, size * 0.16, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // olho
+    ctx.globalAlpha = vis;
+    ctx.fillStyle = '#f7fbfa';
+    ctx.beginPath(); ctx.arc(size * 0.58, -size * 0.08, size * 0.075, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(8,16,20,0.9)';
+    ctx.beginPath(); ctx.arc(size * 0.60, -size * 0.08, size * 0.032, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
   function drawPetals(c) {
     state.petals.forEach(pt => {
       ctx.save();
@@ -1290,6 +1413,10 @@
     state.distK += (state.dist - state.distK) * Math.min(1, dt * 1.6);
     state.wave += dt;
     state.weightK += ((state.weight || 0) - state.weightK) * Math.min(1, dt * 2.4);
+    if (state.present) {
+      state.present.t += dt;
+      if (state.present.t > state.present.dur) state.present = null;
+    }
     state.lampK += ((state.lamp ? 1 : 0) - state.lampK) * Math.min(1, dt * 1.4);
     if (state.lamp && Math.random() < dt * 0.6 && state.shadows.length < 5) {
       state.shadows.push({ x: Math.random(), y: rand(0.25, 0.85), scale: rand(0.7, 1.8), ph: rand(0, 6.28), v: rand(-0.02, 0.02) });
@@ -1370,6 +1497,7 @@
     drawFish();
     drawBoat(c);
     drawBobber(c);
+    drawPresent(c);
     drawRipples(c);
     drawPetals(c);
 
@@ -1482,6 +1610,9 @@
     setCritters(list) { state.critters = list; },
     setBeacon(k) { state.beacon = clamp(k, 0, 1); },
     setWeight(k) { state.weight = clamp(k, 0, 1); },
+    presentFish(f) {
+      state.present = f ? { t: 0, dur: 4.2, color: f.color, scale: f.scale || 1 } : null;
+    },
     setLamp(v) { state.lamp = !!v; },
     startFlock() {
       state.flock = {
