@@ -86,6 +86,7 @@
     lights: [], fish: [], stars: [], petals: [], ripples: [],
     last: 0, hiddenAt: 0, ear: 0,
     bobber: null, dive: null, critters: null, beacon: 0, beaconDay: -1, dayTotal: 0, lamp: 0, lampK: 0, shadows: [], flock: null,
+    weight: 0, weightK: 0, vx: 0, tiltExtra: 0,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
   };
 
@@ -678,8 +679,10 @@
     const scale = clamp(Math.min(w, h) / 620, 0.72, 1.9);
     const bx = state.boatX * w;
     const swell = Math.sin(state.t * 0.55) * 1.6 + Math.sin(state.t * 1.17 + 1.3) * 0.7;
-    const by = horizon + 10 + swell * 2.6 + (state.nibble * -2.2);
-    const tilt = Math.sin(state.t * 0.55 + 1.1) * 0.026 + Math.sin(state.t * 1.31) * 0.008;
+    const by = horizon + 10 + swell * 2.6 + (state.nibble * -2.2) + (state.weightK || 0) * 3.4;
+    const tug = state.weightK; // 0..1 — o quanto o peixe está puxando agora
+    const tilt = Math.sin(state.t * 0.55 + 1.1) * 0.026 + Math.sin(state.t * 1.31) * 0.008 + tug * 0.10;
+    const byTug = tug * 3.4;
     const night = clamp(1 - c.stars, 0.25, 1);
 
     ctx.save();
@@ -843,8 +846,20 @@
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(0, -20);
-    ctx.quadraticCurveTo(20, -27, 44, -26);
+    ctx.quadraticCurveTo(20, -27 - state.weightK * 4, 44, -26 + state.weightK * 7);
     ctx.stroke();
+    ctx.restore();
+
+    // a vara dobra em arco quando o peixe é grande
+    const bend = state.weightK;
+    if (bend > 0.01) {
+      ctx.strokeStyle = rgb(mix([150, 126, 86], c.ink, 0.25), 0.9);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(8, -21);
+      ctx.quadraticCurveTo(30, -28 + bend * 6, 50, -24 + bend * 16);
+      ctx.stroke();
+    }
 
     const hull = ctx.createLinearGradient(0, -8, 0, 20);
     hull.addColorStop(0, '#22333d');
@@ -1267,10 +1282,14 @@
     state.day = (state.day + (dt * 1000 * state.daySpeed) / DAY_MS) % 1;
     if (state.day < prevDay) state.dayTotal += 1;
 
-    state.boatX += (state.boatTarget - state.boatX) * Math.min(1, dt * 0.35);
+    // inércia: o barco tem velocidade própria, acelera devagar e demora a parar
+    const want = (state.boatTarget - state.boatX) * 0.55;
+    state.vx += (want - state.vx) * Math.min(1, dt * 2.2);
+    state.boatX += state.vx * dt;
     state.zoomK += (state.zoom - state.zoomK) * Math.min(1, dt * 1.6);
     state.distK += (state.dist - state.distK) * Math.min(1, dt * 1.6);
     state.wave += dt;
+    state.weightK += ((state.weight || 0) - state.weightK) * Math.min(1, dt * 2.4);
     state.lampK += ((state.lamp ? 1 : 0) - state.lampK) * Math.min(1, dt * 1.4);
     if (state.lamp && Math.random() < dt * 0.6 && state.shadows.length < 5) {
       state.shadows.push({ x: Math.random(), y: rand(0.25, 0.85), scale: rand(0.7, 1.8), ph: rand(0, 6.28), v: rand(-0.02, 0.02) });
@@ -1462,6 +1481,7 @@
     get islands() { return state.islands; },
     setCritters(list) { state.critters = list; },
     setBeacon(k) { state.beacon = clamp(k, 0, 1); },
+    setWeight(k) { state.weight = clamp(k, 0, 1); },
     setLamp(v) { state.lamp = !!v; },
     startFlock() {
       state.flock = {

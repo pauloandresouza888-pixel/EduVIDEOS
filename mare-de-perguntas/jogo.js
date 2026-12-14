@@ -444,12 +444,39 @@
       }
     }
     if (G.phase === 'reeling') {
-      if (G.dragging) G.reelUp = clamp((G.reelUp || 0) + 0.55 / 60, 0, 1);
+      // cabo de guerra: segurar puxa, mas a linha estica; soltar alivia
+      const heavy = G.fishSeen ? clamp((G.fishSeen.scale - 0.8) / 1.2, 0, 1) : 0;
+      G.tension = clamp((G.tension || 0) + (G.dragging ? 0.30 : -0.45) * (0.5 + heavy) / 60, 0, 1);
+      if (G.dragging && G.tension < 0.98) {
+        G.reelUp = clamp((G.reelUp || 0) + 0.45 / 60, 0, 1);
+      }
+      if (G.tension >= 0.99) {
+        // a linha arrebenta: o peixe escapa
+        G.tension = 0;
+        G.reelUp = 0;
+        G.fishSeen = null;
+        G.phase = 'idle';
+        Mar.setDive(null);
+        Mar.setWeight(0);
+        Som.splash(0.8);
+        hint('A linha arrebentou. O peixe foi embora.');
+        setTimeout(() => { if (G.phase === 'idle') enterIdle(); }, 1800);
+        return;
+      }
       Mar.setDive({ depth: 1, fish: G.fishSeen, reel: G.reelUp || 0 });
       if ((G.reelUp || 0) >= 0.995) landFish();
     }
     if (G.phase === 'landed' || G.phase === 'idle') Mar.setDive(null);
     if (G.phase === 'waiting' || G.phase === 'bite') Mar.setBobber(G.bobber);
+
+    // o peso do peixe atravessa o mundo: vara, capivara e barco
+    const pesoAlvo =
+      G.phase === 'reeling' ? 0.35 + (G.fishSeen ? Math.min(1, (G.fishSeen.scale - 0.8) / 1.2) : 0) * 0.65
+      : G.phase === 'bite' ? 0.25
+      : G.phase === 'landed' ? 0.45
+      : 0;
+    G.peso = (G.peso == null ? 0 : G.peso) + (pesoAlvo - (G.peso || 0)) * 0.06;
+    Mar.setWeight(G.peso);
 
     // câmera: sobe para navegar, desce para pescar
     const nearPhases = { waiting: 0.8, bite: 1, diving: 1, reeling: 1, landed: 0.9, flying: 0.7 };
@@ -482,6 +509,13 @@
       const M = Mar.size;
       const done = Math.abs(M.boatX - G.sailToX) < 0.006;
       if (done) { G.phase = 'idle'; enterIdle(); }
+    }
+
+    if (G.phase === 'reeling') {
+      const t = G.tension || 0;
+      hint(t > 0.8 ? 'A linha está esticando. <b>Solte.</b>' :
+           t < 0.25 ? 'Puxe devagar: <b>segure</b>.' :
+           'Solte e segure no ritmo.', t > 0.8);
     }
 
     updateHUD();

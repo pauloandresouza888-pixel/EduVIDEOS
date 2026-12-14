@@ -141,3 +141,19 @@ Ondas de 6 perguntas. Cada resposta vira especificação de produção.
 76. Caderno: desenhos de contorno à mão, traço trêmulo.
 77. Evento: passa um bando de pássaros e tudo silencia por 3 s.
 78. O jogador fica melhor: a vara melhora com itens do castor e alcança mais fundo.
+
+### Respostas da onda 13 — vara, risco, presentes
+79. 4 varas, cada uma com som e alcance próprios.
+80. Sim: soltar e puxar no tempo certo (cabo de guerra) — se errar, o peixe escapa.
+81. Sem isca: só lugar + hora.
+82. O mar não dá nada de graça.
+83. Segredo: o relógio fica dourado nas horas raras.
+84. A mordida expira em 9 s, sem exceção.
+
+### Respostas da onda 14 — sensação de controle
+85. Barco com peso e inércia: continua andando depois que você solta.
+86. Balanço médio (3 px, 2 graus), quase imperceptível.
+87. A capivara reage ao jogo: boia, peixe, farol.
+88. Ao pegar: segura o peixe com as duas patas, olha, e devolve por cima da borda.
+89. O peso atravessa o mundo: vara dobra, capivara inclina, barco cede.
+90. Patas com dedinhos visíveis segurando a vara.
