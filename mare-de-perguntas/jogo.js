@@ -67,7 +67,7 @@
   function writeSave(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
 
   const save = Object.assign({
-    caught: [], seenTutorial: false, day: 0.075, aquario: [], total: 0, firstTime: Date.now()
+    caught: [], seenTutorial: false, day: 0.985, aquario: [], total: 0, firstTime: Date.now()
   }, loadSave() || {});
 
   /* ---------------- som: só natureza ---------------- */
@@ -513,19 +513,19 @@
   window.addEventListener('resize', () => {});
 
   /* ---------------- botões ---------------- */
-  $('btn-start').addEventListener('click', () => {
+  function begin() {
     Som.unlock(); Som.start();
     document.body.classList.add('played');
+    $('intro').classList.remove('on');
     if (!save.seenTutorial) {
-      $('intro').classList.remove('on');
       $('tutorial').classList.add('on');
       save.seenTutorial = true;
       writeSave(save);
     } else {
-      $('intro').classList.remove('on');
       enterIdle();
     }
-  });
+  }
+  $('btn-start').addEventListener('click', begin);
   $('btn-tutorial-ok').addEventListener('click', () => {
     $('tutorial').classList.remove('on');
     enterIdle();
@@ -658,6 +658,20 @@
     if (h !== G._hour) { G._hour = h; syncCritters(); }
   };
 
+  // começa direto no mar, de madrugada, sem tela de título
+  setTimeout(() => {
+    if (save.seenTutorial) {
+      begin();
+    } else {
+      // primeira vez: só o pergaminho, sobre o mar escuro
+      document.body.classList.add('played');
+      $('intro').classList.remove('on');
+      $('tutorial').classList.add('on');
+      save.seenTutorial = true;
+      writeSave(save);
+    }
+  }, 900);
+
   if (save.caught.length) {
     $('btn-resume').classList.remove('hidden');
     $('btn-resume').textContent = `Continuar (${save.total} peixes no caderno)`;
@@ -665,6 +679,17 @@
 
   // salva de vez em quando
   setInterval(() => { save.day = Mar.day; writeSave(save); }, 8000);
+
+  // saiu no meio da pescaria? o peixe foge (e nada mais se perde)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && (G.phase === 'waiting' || G.phase === 'bite' || G.phase === 'diving' || G.phase === 'reeling')) {
+      Mar.setBobber(null);
+      Mar.setDive(null);
+      G.bobber = null;
+      G.depth = 0;
+      if (G.phase !== 'idle') enterIdle();
+    }
+  });
 
   window.__Mare = { G, save, SPECIES, launch, landFish, enterIdle, Mar, startDive };
   requestAnimationFrame(tick);
