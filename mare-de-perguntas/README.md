@@ -73,3 +73,5 @@ E abrir `http://localhost:4173/`.
 - **Qualquer navegador, sem instalar:** abra o link → menu do navegador → "Criar atalho" / "Salvar como atalho na área de trabalho".
 
 O app abre em tela cheia, com ícone e nome próprios (`manifest.webmanifest` + ícones PNG).
+
+Atalhos prontos na pasta do jogo: `mare.bat` (Windows), `abrir-rodar.sh` (Linux/macOS) e `atalho-mare.url` (atalho de internet com ícone). A página `link.html` mostra o link atual e o botão de instalar.
