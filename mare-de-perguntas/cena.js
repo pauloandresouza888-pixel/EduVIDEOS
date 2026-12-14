@@ -109,7 +109,7 @@
     weight: 0, weightK: 0, vx: 0, tiltExtra: 0, present: null, opening: 0, whale: null,
     zoom: 1, zoomK: 1, dist: 0, distK: 0, wave: 0, wake: [], islands: [],
     finalWord: null, fireSky: 0, cabin: null, boatUpgrades: {},
-    bubble: null, revealPoint: null, tall: false, fit: 1, introZoom: 0,
+    bubble: null, revealPoint: null, tall: false, fit: 1, introZoom: 0, sandWord: null,
   };
 
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -375,6 +375,18 @@
     ctx.beginPath(); ctx.arc(lx, ly, s0 * 1.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(255,214,150,0.95)';
     ctx.beginPath(); ctx.arc(lx, ly, s0 * 0.06, 0, Math.PI * 2); ctx.fill();
+
+    // a palavra que a capivara escreveu na areia, na noite anterior
+    if (state.sandWord) {
+      const sx = x + s0 * 1.9, sy = base + s0 * 0.30;
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = rgb(mix([226, 214, 186], c.ink, 0.30));
+      ctx.font = `italic ${Math.max(8, s0 * 0.20)}px "Georgia", serif`;
+      ctx.textAlign = 'left';
+      ctx.fillText(state.sandWord, sx, sy);
+      ctx.restore();
+    }
 
     // caminho de tábuas até a água
     ctx.strokeStyle = rgb(mix([96, 82, 66], c.ink, 0.4), 0.7);
@@ -2112,6 +2124,7 @@
     climateNow() { return fireClimate(climate()); },
     setBoatUpgrades(u) { state.boatUpgrades = u || {}; },
     setCabin(x) { state.cabin = x == null ? null : { x }; },
+    setSandWord(t) { state.sandWord = t || null; },
     get cabinX() { return state.cabin ? state.cabin.x : null; },
     get fireActive() { return state.fireSky > 0.05; },
     introFromFar() { state.introZoom = 1; },

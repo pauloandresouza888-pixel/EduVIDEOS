@@ -225,3 +225,11 @@ trilha ambiente, e o que diferencia visualmente cada hora.
 136. Tela cheia com um toque, num botão silencioso.
 137. Retomar sessão: volta onde estava e a câmera chega de longe, devagar.
 138. Nenhuma estatística: o caderno é a única memória.
+
+### Respostas da onda 23 — bichos, escrita, raridade (139–144)
+139. Os bichos mudam de ilha a cada dia do jogo (migram).
+140. A capivara escreve uma palavra por noite na areia da cabana, e a legenda aparece de manhã.
+141. Não existe fim de jogo: o mar não acaba.
+142. O ritmo é fixo: um dia em 20 minutos, sempre.
+143. O peixe raro puxa mais forte — a raridade se sente na vara antes de ver o peixe.
+144. Nada no jogo é obrigatório de ler.

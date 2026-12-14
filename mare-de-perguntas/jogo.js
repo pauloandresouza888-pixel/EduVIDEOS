@@ -550,6 +550,15 @@
 
   /* ---------------- o quadro da pescaria ---------------- */
   function tick(now) {
+    // a palavra na areia: perto da cabana, a legenda aparece sozinha
+    if (save.areia && save.areia.legenda && Math.abs(Mar.boatX - 0.13) < 0.07) {
+      const hAgora = Mar.hourName();
+      if (hAgora !== 'madrugada' && hAgora !== 'noite' && G._areiaVista !== save.areia.dia) {
+        G._areiaVista = save.areia.dia;
+        say(`Na areia, a palavra: <i>${save.areia.saida}</i> — ${save.areia.legenda}.`, 4200);
+      }
+    }
+
     const size = Mar.size;
 
     if (G.phase === 'waiting') {
@@ -585,7 +594,8 @@
     }
     if (G.phase === 'reeling') {
       // cabo de guerra: segurar puxa, mas a linha estica; soltar alivia
-      const heavy = G.fishSeen ? clamp((G.fishSeen.scale - 0.8) / 1.2, 0, 1) : 0;
+      const raridade = G.fishSeen ? ({ comum: 0, brilhante: 0.25, enorme: 0.45, antigo: 0.6 })[G.fishSeen.state] || 0 : 0;
+      const heavy = G.fishSeen ? clamp((G.fishSeen.scale - 0.8) / 1.2 + raridade * 0.5, 0, 1) : 0;
       const tNow = G.tension || 0;
       const push = G.dragging ? 0.15 * (0.6 + heavy) * (1 + tNow * 1.7) : -0.55 * (0.6 + heavy);
       G.tension = clamp(tNow + push / 60, 0, 1);
@@ -928,7 +938,7 @@
   // largura falada do bicho: fala quando ela pesca algo na frente
   function maybeTalkNear(x) {
     const hour = Mar.hourName();
-    const near = CRITTERS.find(c => c.hours.includes(hour) && Math.abs(c.x - x) < 0.16);
+    const near = CRITTERS.find(c => c.hours.includes(hour) && Math.abs(critterX(c) - x) < 0.16);
     if (near) setTimeout(() => speak(near.kind, near.x), 900);
   }
 
@@ -1054,11 +1064,19 @@
 
   /* ---------------- os bichos das ilhas ---------------- */
   const CRITTERS = [
-    { kind: 'castor',    x: 0.13, hours: ['manhã','meio-dia'],  asleep: ['noite','madrugada'] },
-    { kind: 'garca',     x: 0.33, hours: ['tarde','pôr do sol'], asleep: ['madrugada'] },
-    { kind: 'sapo',      x: 0.62, hours: ['noite','madrugada'], asleep: ['manhã','meio-dia'] },
-    { kind: 'tartaruga', x: 0.86, hours: ['primeira luz','crepúsculo'], asleep: [] },
+    { kind: 'castor',    ilha: 1, hours: ['manhã','meio-dia'],  asleep: ['noite','madrugada'] },
+    { kind: 'garca',     ilha: 3, hours: ['tarde','pôr do sol'], asleep: ['madrugada'] },
+    { kind: 'sapo',      ilha: 5, hours: ['noite','madrugada'], asleep: ['manhã','meio-dia'] },
+    { kind: 'tartaruga', ilha: 7, hours: ['primeira luz','crepúsculo'], asleep: [] },
   ];
+
+  // o bicho muda de ilha a cada dia do jogo: acompanhe pelo caderno
+  function critterX(c) {
+    const ilhas = (Mar.islands || []).filter(i => !i.tidal);
+    const d = Math.floor(Mar.dayTotal || 0);
+    const pick = ilhas.length ? ilhas[(c.ilha + d) % ilhas.length] : null;
+    return pick ? pick.x : 0.2 + c.ilha * 0.1;
+  }
 
   function syncLamp() {
     const temLampiao = save.total >= 3;
@@ -1070,10 +1088,11 @@
     const hour = Mar.hourName();
     const list = CRITTERS.map((c, i) => ({
       kind: c.kind,
-      x: c.x,
+      x: critterX(c),
       awake: c.hours.includes(hour),
       scale: 1,
       ph: i * 1.7,
+      ilha: c.ilha,
     }));
     Mar.setCritters(list);
     // cada bicho que acabou de acordar se anuncia, uma vez
@@ -1092,6 +1111,7 @@
   /* ---------------- início ---------------- */
   Mar.init({ startDay: save.day });
   Mar.setCabin(0.13);
+  if (save.areia && Mar.setSandWord) Mar.setSandWord(save.areia.saida);
   if (save.upgrades && Mar.setBoatUpgrades) Mar.setBoatUpgrades(save.upgrades);
   syncCritters();
   syncLamp();
@@ -1106,7 +1126,11 @@
       Som.setSea(calmo);
     }
     const h = Mar.hourName();
-    if (h !== G._hour) { G._hour = h; syncCritters(); }
+    if (h !== G._hour) {
+      G._hour = h;
+      syncCritters();
+      escreverNaAreia();
+    }
     // segredo: o relógio fica dourado nas horas em que o peixe antigo aparece
     const rara = (h === 'noite' || h === 'madrugada');
     const clockEl = $('clock');
